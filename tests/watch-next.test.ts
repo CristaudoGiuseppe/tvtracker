@@ -8,6 +8,7 @@ import {
   getUpcoming,
   getLibraryGrouped,
   libraryGroupFor,
+  splitWatchNext,
 } from '../src/lib/watch-next';
 
 // --- date helpers: relative to real "today" so fixtures never go stale ---
@@ -158,6 +159,46 @@ describe('watch-next', () => {
       const list = getWatchNextList();
       const item = list.find(r => r.show.tmdbId === 17)!;
       expect(item.progress).toEqual({ airedCount: 1, watchedCount: 0 });
+    });
+  });
+
+  describe('splitWatchNext', () => {
+    /** Seed one watching show with one unwatched aired episode; optionally a watch to set recency. */
+    function seedShow(id: number, watchedAt: string | null): void {
+      insertShow(id, `Show ${id}`);
+      insertLib(id, 'watching');
+      insertEpisode(id * 100, id, 1, 1, YESTERDAY);
+      insertEpisode(id * 100 + 1, id, 1, 2, YESTERDAY);
+      if (watchedAt !== null) insertWatch(id * 100, id, watchedAt);
+    }
+
+    it('keeps at most `limit` recently-watched shows in watchNow; overflow and never-started go to watchLater in order', () => {
+      // 3 watched shows (descending recency: 30 > 31 > 32) + 1 never started
+      seedShow(30, '2024-06-03 00:00:00');
+      seedShow(31, '2024-06-02 00:00:00');
+      seedShow(32, '2024-06-01 00:00:00');
+      seedShow(33, null);
+
+      const { watchNow, watchLater } = splitWatchNext(getWatchNextList(), 2);
+      expect(watchNow.map(i => i.show.tmdbId)).toEqual([30, 31]);
+      expect(watchLater.map(i => i.show.tmdbId)).toEqual([32, 33]);
+    });
+
+    it('never promotes never-started shows into watchNow, even under the limit', () => {
+      seedShow(34, '2024-06-01 00:00:00');
+      seedShow(35, null);
+      seedShow(36, null);
+
+      const { watchNow, watchLater } = splitWatchNext(getWatchNextList(), 5);
+      expect(watchNow.map(i => i.show.tmdbId)).toEqual([34]);
+      expect(watchLater.map(i => i.show.tmdbId)).toEqual([35, 36]);
+    });
+
+    it('returns everything in watchLater when nothing was ever watched', () => {
+      seedShow(37, null);
+      const { watchNow, watchLater } = splitWatchNext(getWatchNextList());
+      expect(watchNow).toEqual([]);
+      expect(watchLater.map(i => i.show.tmdbId)).toEqual([37]);
     });
   });
 

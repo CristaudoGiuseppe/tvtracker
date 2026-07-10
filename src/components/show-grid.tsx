@@ -15,6 +15,8 @@ import {
   type StatusOption,
 } from "./library-toolbar";
 
+export type CardProvider = { id: number; name: string; logoPath: string };
+
 export type ShowCardVM = {
   showId: number;
   name: string;
@@ -24,9 +26,36 @@ export type ShowCardVM = {
   watchedCount: number;
   airedCount: number;
   genres: string[];
-  providerIds: number[];
+  providers: CardProvider[];
   lastWatchedAt: string | null;
 };
+
+const TMDB_LOGO = "https://image.tmdb.org/t/p/w92";
+const CARD_PROVIDER_MAX = 3;
+
+/** "Dove vederla" at a glance: up to three flatrate provider logos under the title. */
+function CardProviders({ providers }: { providers: CardProvider[] }) {
+  if (providers.length === 0) return null;
+  const shown = providers.slice(0, CARD_PROVIDER_MAX);
+  const extra = providers.length - shown.length;
+  return (
+    <div className="mt-2 flex items-center gap-1.5">
+      {shown.map((p) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={p.id}
+          src={`${TMDB_LOGO}${p.logoPath}`}
+          alt={p.name}
+          title={p.name}
+          loading="lazy"
+          decoding="async"
+          className="h-5 w-5 rounded-md ring-1 ring-line/70"
+        />
+      ))}
+      {extra > 0 && <span className="text-xs tabular-nums text-faint">+{extra}</span>}
+    </div>
+  );
+}
 
 export type LibrarySection = { key: string; label: string; items: ShowCardVM[] };
 
@@ -56,6 +85,7 @@ function ShowCard({ item }: { item: ShowCardVM }) {
         >
           {item.name}
         </Link>
+        <CardProviders providers={item.providers} />
         {item.airedCount > 0 && (
           <div className="mt-2">
             <ProgressBar value={item.watchedCount} max={item.airedCount} />
@@ -114,7 +144,7 @@ function applyView(sections: LibrarySection[], view: MyShowsView): LibrarySectio
       items: s.items
         .filter((it) => {
           if (view.favOnly && !it.favorite) return false;
-          if (view.platform !== null && !it.providerIds.includes(view.platform)) return false;
+          if (view.platform !== null && !it.providers.some((p) => p.id === view.platform)) return false;
           if (view.genre !== null && !it.genres.includes(view.genre)) return false;
           return true;
         })

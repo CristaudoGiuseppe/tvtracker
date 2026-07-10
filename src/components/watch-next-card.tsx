@@ -46,7 +46,13 @@ export function SyncOnMount() {
   return null;
 }
 
-export function WatchNextCard({ item }: { item: WatchNextItem }) {
+export function WatchNextCard({
+  item,
+  variant = "default",
+}: {
+  item: WatchNextItem;
+  variant?: "default" | "compact";
+}) {
   const router = useRouter();
   const [next, setNext] = useState<WatchNextEpisode>(item.next);
   const [progress, setProgress] = useState<WatchNextProgress>(item.progress);
@@ -110,6 +116,61 @@ export function WatchNextCard({ item }: { item: WatchNextItem }) {
     : item.lastWatchedAt
       ? `Visto ${relativeTimeIt(item.lastWatchedAt)}`
       : "Mai iniziata";
+
+  if (variant === "compact") {
+    const poster = item.posterPath ? `${TMDB_IMG}/w154${item.posterPath}` : null;
+    return (
+      <article className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-3 shadow-card">
+        <Link
+          href={`/show/${item.showId}`}
+          className="block shrink-0 overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          aria-label={item.showName}
+        >
+          {poster ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={poster}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              className="h-20 w-14 object-cover"
+            />
+          ) : (
+            <div className="h-20 w-14 bg-gradient-to-br from-surface-2 to-surface" />
+          )}
+        </Link>
+
+        <div className="min-w-0 flex-1">
+          <Link
+            href={`/show/${item.showId}`}
+            className="block truncate text-sm font-bold text-ink transition-colors hover:text-accent"
+          >
+            {item.showName}
+          </Link>
+          <p key={next.tmdbId} className="mt-0.5 animate-fade-up truncate text-xs text-muted">
+            {episodeLabel(next)}
+          </p>
+          <p
+            className={cn(
+              "mt-1 truncate text-xs tabular-nums",
+              justWatched ? "text-accent" : "text-faint",
+            )}
+          >
+            {lastLabel} · {remainingLabel(progress)}
+          </p>
+        </div>
+
+        <CheckinButton
+          checked={checked}
+          disabled={pending}
+          size={40}
+          onCheckin={handleCheckin}
+          label={`Segna ${episodeLabel(next)} come visto`}
+        />
+      </article>
+    );
+  }
 
   return (
     <article className="group relative overflow-hidden rounded-2xl border border-line bg-surface shadow-card">

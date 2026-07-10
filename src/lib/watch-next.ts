@@ -202,6 +202,22 @@ export function getWatchNextList(): WatchNextItem[] {
   return results;
 }
 
+export interface WatchNextSplit {
+  watchNow: WatchNextItem[];
+  watchLater: WatchNextItem[];
+}
+
+/**
+ * Home-page split of the watch-next list: `watchNow` is the first `limit` items that were
+ * actually watched at least once (the list is already ordered by recency desc, never-watched
+ * last), `watchLater` is everything else — overflow and never-started shows — in list order.
+ */
+export function splitWatchNext(items: WatchNextItem[], limit = 5): WatchNextSplit {
+  const watchNow = items.filter(i => i.lastWatchedAt !== null).slice(0, limit);
+  const nowIds = new Set(watchNow.map(i => i.show.tmdbId));
+  return { watchNow, watchLater: items.filter(i => !nowIds.has(i.show.tmdbId)) };
+}
+
 /** Future-aired episodes within [tomorrow, today+daysAhead] for non-archived library shows of ANY status. */
 export function getUpcoming(daysAhead = 90): { show: ShowRow; episode: EpisodeRow; isSeasonPremiere: boolean }[] {
   const db = getDb();

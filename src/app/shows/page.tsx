@@ -59,7 +59,7 @@ export default function ShowsPage() {
       watchedCount: progress.watchedCount,
       airedCount: progress.airedCount,
       genres,
-      providerIds: providers.map((p) => p.id),
+      providers: providers.map((p) => ({ id: p.id, name: p.name, logoPath: p.logoPath })),
       lastWatchedAt,
     })),
   }));
