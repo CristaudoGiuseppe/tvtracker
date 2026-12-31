@@ -1,4 +1,4 @@
-# TVTracker
+# Visto
 
 **A self-hosted TV & movie tracker you actually own.** Built as a personal replacement for [TV Time](https://en.wikipedia.org/wiki/TV_Time) when the service shut down in July 2026 — including a lossless importer for the official TV Time GDPR export (validated against a real 8-year account: ~14,000 episode check-ins across 350+ shows).
 
@@ -118,7 +118,7 @@ The container runs as the non-root `node` user (uid 1000). Docker Desktop (macOS
 
 ## Attribution
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. TVTracker clones TV Time's *functionality*, not its assets — all artwork and branding here are original.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Visto clones TV Time's *functionality*, not its assets — all artwork and branding here are original.
 
 ---
 

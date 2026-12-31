@@ -18,6 +18,7 @@ const GROUPS: { key: LibraryGroup; label: string }[] = [
   { key: "watching", label: "In visione" },
   { key: "to_start", label: "Da iniziare" },
   { key: "up_to_date", label: "In pari" },
+  { key: "paused", label: "In pausa" },
   { key: "for_later", label: "Da vedere più tardi" },
   { key: "finished", label: "Finite" },
   { key: "stopped", label: "Abbandonate" },

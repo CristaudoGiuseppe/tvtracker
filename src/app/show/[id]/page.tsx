@@ -33,6 +33,7 @@ const GROUP_BADGE: Record<LibraryGroup, LibraryStatus> = {
   watching: "watching",
   to_start: "to_start",
   up_to_date: "caught_up",
+  paused: "paused",
   for_later: "to_watch",
   finished: "finished",
   stopped: "dropped",

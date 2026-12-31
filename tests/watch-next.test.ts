@@ -318,6 +318,19 @@ describe('watch-next', () => {
       expect(grouped.stopped.map(r => r.show.tmdbId)).toEqual([44]);
     });
 
+    it('puts a started show with episodes left into paused, out of watch-next', () => {
+      insertShow(48, 'Paused');
+      insertLib(48, 'paused');
+      insertEpisode(4800, 48, 1, 1, YESTERDAY);
+      insertEpisode(4801, 48, 1, 2, YESTERDAY);
+      insertWatch(4800, 48, '2024-01-01 00:00:00');
+
+      const grouped = getLibraryGrouped();
+      expect(grouped.paused.map(r => r.show.tmdbId)).toEqual([48]);
+      expect(grouped.watching).toEqual([]);
+      expect(getWatchNextList()).toEqual([]);
+    });
+
     it('still includes archived shows under their stored group (archived only suppresses watch-next/upcoming)', () => {
       insertShow(45, 'Archived But Grouped');
       insertLib(45, 'stopped', 1); // archived=1

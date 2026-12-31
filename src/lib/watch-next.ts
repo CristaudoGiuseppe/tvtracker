@@ -7,7 +7,7 @@ export type ShowRow = typeof shows.$inferSelect;
 export type EpisodeRow = typeof episodes.$inferSelect;
 export type LibraryShowRow = typeof libraryShows.$inferSelect;
 
-export type LibraryGroup = 'watching' | 'to_start' | 'up_to_date' | 'for_later' | 'finished' | 'stopped';
+export type LibraryGroup = 'watching' | 'to_start' | 'up_to_date' | 'paused' | 'for_later' | 'finished' | 'stopped';
 
 export interface ShowProgress {
   airedCount: number;
@@ -297,6 +297,7 @@ export function getLibraryGrouped(): Record<LibraryGroup, LibraryGroupItem[]> {
     watching: [],
     to_start: [],
     up_to_date: [],
+    paused: [],
     for_later: [],
     finished: [],
     stopped: [],

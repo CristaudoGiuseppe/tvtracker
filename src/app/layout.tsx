@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/nav";
@@ -11,8 +11,16 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "TVTracker",
+  title: "Visto",
   description: "Il tuo diario di serie TV e film.",
+};
+
+// viewport-fit=cover is required for env(safe-area-inset-bottom) to be
+// non-zero on iPhone, so the nav can clear the home-indicator gesture zone.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -31,17 +39,6 @@ export default function RootLayout({
           <main className="flex-1 px-5 pt-6 sm:px-8 md:px-10 md:pt-10">
             <div className="mx-auto w-full max-w-6xl">{children}</div>
           </main>
-          <footer className="border-t border-line px-5 py-6 sm:px-8 md:px-10">
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 text-xs text-faint sm:flex-row sm:items-center sm:justify-between">
-              <p className="max-w-xl leading-relaxed">
-                Questo prodotto usa l&apos;API TMDB ma non è approvato o
-                certificato da TMDB.
-              </p>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 font-semibold tracking-wide text-muted">
-                <span className="text-accent">◆</span> TMDB
-              </span>
-            </div>
-          </footer>
         </div>
       </body>
     </html>

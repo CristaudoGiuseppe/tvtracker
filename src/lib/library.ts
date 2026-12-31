@@ -6,7 +6,7 @@ import { shows, seasons, episodes, movies, libraryShows, libraryMovies, watches,
 import { getShowFull, getMovie, getWatchProviders } from './tmdb';
 import type { TmdbShowFull, TmdbMovie } from './tmdb';
 
-export type LibStatus = 'watching' | 'finished' | 'stopped' | 'for_later';
+export type LibStatus = 'watching' | 'paused' | 'finished' | 'stopped' | 'for_later';
 
 type Db = BetterSQLite3Database<typeof schema>;
 

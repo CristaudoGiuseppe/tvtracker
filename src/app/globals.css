@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------ *
- * TVTracker design tokens — dark cinematic canvas, single amber accent.
+ * Visto design tokens — dark cinematic canvas, single amber accent.
  * Tailwind v4: @theme values generate utilities (bg-*, text-*, ring-*,
  * rounded-*, shadow-*, ease-*, animate-*).
  * ------------------------------------------------------------------ */
@@ -26,6 +26,7 @@
 
   /* Library-status hues — desaturated, distinct, never neon */
   --color-watching: #f5a623; /* In visione  */
+  --color-paused: #a8a29e; /* In pausa    */
   --color-tostart: #bf8fd6; /* Da iniziare */
   --color-caughtup: #34c4a8; /* In pari     */
   --color-towatch: #7089c9; /* Da vedere   */

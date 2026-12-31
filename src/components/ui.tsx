@@ -1,6 +1,6 @@
 "use client";
 
-// TVTracker UI primitives. Client module: some primitives (Poster blur-up,
+// Visto UI primitives. Client module: some primitives (Poster blur-up,
 // CheckinButton press) need state, and pure ones (Card, Button, EmptyState)
 // render fine as client components inside server pages.
 import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
@@ -197,6 +197,7 @@ const STATUS = {
   watching: { label: "In visione", color: "var(--color-watching)" },
   to_start: { label: "Da iniziare", color: "var(--color-tostart)" },
   caught_up: { label: "In pari", color: "var(--color-caughtup)" },
+  paused: { label: "In pausa", color: "var(--color-paused)" },
   to_watch: { label: "Da vedere più tardi", color: "var(--color-towatch)" },
   finished: { label: "Finite", color: "var(--color-finished)" },
   dropped: { label: "Abbandonate", color: "var(--color-dropped)" },

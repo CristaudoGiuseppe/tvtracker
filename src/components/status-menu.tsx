@@ -1,7 +1,7 @@
 "use client";
 
 // Stored-status changer shared by Show detail + My Shows cards. Optimistic:
-// the label swaps immediately, reverts + toasts on failure. The 4 STORED
+// the label swaps immediately, reverts + toasts on failure. The 5 STORED
 // statuses (not the derived "In pari") with the brief's singular Italian labels.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,10 +9,11 @@ import { cn } from "./ui";
 import { ChevronDownIcon, CheckIcon } from "./icons";
 import { toast } from "./toast";
 
-export type StoredStatus = "watching" | "for_later" | "finished" | "stopped";
+export type StoredStatus = "watching" | "paused" | "for_later" | "finished" | "stopped";
 
 const OPTIONS: { value: StoredStatus; label: string; color: string }[] = [
   { value: "watching", label: "In visione", color: "var(--color-watching)" },
+  { value: "paused", label: "In pausa", color: "var(--color-paused)" },
   { value: "for_later", label: "Da vedere più tardi", color: "var(--color-towatch)" },
   { value: "finished", label: "Finita", color: "var(--color-finished)" },
   { value: "stopped", label: "Abbandonata", color: "var(--color-dropped)" },
@@ -36,6 +37,10 @@ export function StatusMenu({
   const router = useRouter();
   const [status, setStatus] = useState<StoredStatus>(current);
   const [open, setOpen] = useState(false);
+  // Viewport-aware placement: flip above the trigger when there's no room
+  // below (bottom cards would collide with the floating nav / screen edge),
+  // and anchor to the left edge when right-anchoring would bleed off-screen.
+  const [placement, setPlacement] = useState({ up: false, left: false });
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => setStatus(current), [current]);
@@ -86,6 +91,17 @@ export function StatusMenu({
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
+          if (!open) {
+            const r = e.currentTarget.getBoundingClientRect();
+            const menuHeight = OPTIONS.length * 38 + 16;
+            const menuWidth = 224; // w-56
+            // 110px keeps the open menu clear of the floating nav capsule.
+            const up = r.bottom + 8 + menuHeight > window.innerHeight - 110;
+            const left =
+              r.right - menuWidth < 8 &&
+              r.left + menuWidth <= window.innerWidth - 8;
+            setPlacement({ up, left });
+          }
           setOpen((v) => !v);
         }}
         className={cn(
@@ -110,7 +126,11 @@ export function StatusMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-2 w-56 origin-top-right animate-fade-up overflow-hidden rounded-xl border border-line bg-surface-2 p-1 shadow-pop"
+          className={cn(
+            "absolute z-50 w-56 animate-fade-up overflow-hidden rounded-xl border border-line bg-surface-2 p-1 shadow-pop",
+            placement.up ? "bottom-full mb-2 origin-bottom" : "top-full mt-2 origin-top",
+            placement.left ? "left-0" : "right-0",
+          )}
         >
           {OPTIONS.map((o) => {
             const isActive = o.value === status;

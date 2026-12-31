@@ -7,7 +7,7 @@ export async function GET(): Promise<Response> {
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'Content-Disposition': 'attachment; filename="tvtracker-export.json"',
+        'Content-Disposition': 'attachment; filename="visto-export.json"',
       },
     });
   } catch (err) {

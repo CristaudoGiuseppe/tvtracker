@@ -43,7 +43,9 @@ export function Nav() {
     <nav
       aria-label="Navigazione principale"
       className="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4"
-      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 0.85rem)" }}
+      // 21px matches the iOS HIG inset: the home indicator owns a ~21pt strip
+      // that fixed elements must stay clear of, or taps trigger the system bar.
+      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 21px)" }}
     >
       <ul className="glass-nav pointer-events-auto flex max-w-[calc(100vw-2rem)] items-center gap-0.5 rounded-full p-1.5 md:gap-1">
         {ITEMS.map(({ href, label, icon: Icon }) => {

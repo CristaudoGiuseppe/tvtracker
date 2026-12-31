@@ -615,7 +615,7 @@ describe('GET /api/export', () => {
 
     const res = await getExport();
     expect(res.status).toBe(200);
-    expect(res.headers.get('Content-Disposition')).toContain('tvtracker-export.json');
+    expect(res.headers.get('Content-Disposition')).toContain('visto-export.json');
     const data = await res.json();
     expect(data.shows).toContainEqual({ tmdbId: 71912, name: 'The Boys' });
     expect(data.libraryShows).toHaveLength(1);

@@ -87,10 +87,10 @@ export default async function SettingsPage() {
         >
           <a
             href="/api/export"
-            download="tvtracker-export.json"
+            download="visto-export.json"
             className="inline-flex h-10 select-none items-center justify-center gap-2 rounded-lg border border-line bg-surface-2 px-4 text-sm font-medium text-ink transition-[border-color] duration-150 ease-quint hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            Scarica tvtracker-export.json
+            Scarica visto-export.json
           </a>
         </Section>
       </div>

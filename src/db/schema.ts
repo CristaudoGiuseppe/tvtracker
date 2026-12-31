@@ -50,7 +50,7 @@ export const movies = sqliteTable('movies', {
 
 export const libraryShows = sqliteTable('library_shows', {
   showId: integer('show_id').primaryKey().references(() => shows.tmdbId),
-  status: text('status').notNull(),            // 'watching' | 'finished' | 'stopped' | 'for_later'
+  status: text('status').notNull(),            // 'watching' | 'paused' | 'finished' | 'stopped' | 'for_later'
   isFavorite: integer('is_favorite').notNull().default(0),
   archived: integer('archived').notNull().default(0),
   addedAt: text('added_at').notNull(),

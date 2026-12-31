@@ -1,19 +1,24 @@
-# Aggiornamenti 2026-07-10 — Guarda ora limitata, provider sulle card, hosting
+# Episodio casuale 2026-07-16 — "Sorprendimi" sulla home
 
-Decisioni utente (via Q&A):
-- "Guarda ora" mostra solo le **ultime 5 serie viste**; le altre (overflow + mai iniziate) in una sezione **"Guarda dopo"** compatta sulla stessa pagina.
-- Loghi provider (max 3) **sotto il titolo** nelle card di "Le mie serie".
-- Spazio disco: trovare dove ospitare l'app fuori dal Mac; la pulizia disco la fa l'utente.
+Decisioni utente (via Q&A): pool = prossimo episodio di una serie casuale della coda watch-next (Guarda ora + Guarda dopo, mai fuori ordine); UI = pulsante dado nell'header della home → card in evidenza "Scelto per te" con check-in + "Un altro" (reroll). Pick tutto client-side, nessuna nuova API.
 
 ## Piano
-- [x] `splitWatchNext(items, limit=5)` in `lib/watch-next.ts` — TDD: test in `tests/watch-next.test.ts` prima
-- [x] `WatchNextCard` variante `compact` (riga orizzontale, stessa logica check-in)
-- [x] `app/page.tsx` — sezione principale (watchNow) + sezione "Guarda dopo" (watchLater)
-- [x] `ShowCardVM.providerIds` → `providers` con logoPath; loghi sotto il titolo in `show-grid.tsx`; filtro piattaforma aggiornato
-- [x] Verifica: `npx vitest run` verde, `npx tsc --noEmit` pulito, `npx next build` ok, smoke sul container/dev
-- [x] Ricerca opzioni hosting (SQLite+Docker, single-user, auth assente → serve rete privata o auth davanti) e proposta
+- [x] `icons.tsx`: nuova `DiceIcon` (stile line-icon esistente)
+- [x] `watch-next-home.tsx` (nuovo, client): header + pulsante Sorprendimi, sezione "Scelto per te" (WatchNextCard riusata, reroll esclude il pick corrente, disabilitato con <2 serie), griglie Guarda ora/dopo spostate qui da page.tsx
+- [x] `page.tsx`: resta server (fetch + mapping), delega il body a WatchNextHome
+- [x] Verifica: build ok + flow guidato via Playwright/Chrome headless su copia del DB (pick, 5 reroll senza ripetizioni consecutive, check-in dalla card in evidenza → "Segnato ora" + progress avanzata, DB reale intatto, coda vuota → pulsante nascosto + empty state)
 
 ## Review
-- 198 test verdi, typecheck pulito, build ok. Smoke con dati reali: home = 5 card grandi + "Guarda dopo" con 100 serie compatte; loghi provider presenti sulle card di Le mie serie. Container :3100 ri-buildato e verificato.
-- Commit `72de681`. L'app NON ha autenticazione: qualunque hosting fuori LAN va messo dietro Tailscale o Basic Auth (vedi proposta hosting nel riepilogo di sessione).
-- Migrazione altrove = repo + `data/tvtracker.db` + `.env`, poi `docker compose up -d --build` sul target.
+- Pick 100% client-side: nessuna nuova API/route, la home aveva già tutti i dati. `page.tsx` resta server component (fetch+mapping), il body va in `WatchNextHome` (client) perché pulsante header e card in evidenza condividono lo stato.
+- La card in evidenza è la `WatchNextCard` esistente (check-in incluso, zero duplicazione); `key={showId}` la rimonta a ogni reroll, `empty:hidden` sul wrapper evita il ring orfano se la card si ritira dopo l'ultimo episodio.
+- Dopo il check-in dalla card in evidenza la stessa serie appare anche prima nella griglia sotto (router.refresh) — duplicazione voluta, è uno spotlight.
+- Creato `.claude/skills/verify/SKILL.md` con la ricetta di verifica locale (backup WAL-safe del DB, dev server su porta separata, Playwright+Chrome di sistema).
+
+# Mobile polish 2026-07-16 — footer, nav iPhone, menu stato, nuovo stato "In pausa"
+
+## Piano
+- [x] Rimosso footer TMDB ("Questo prodotto usa l'API TMDB…") da `layout.tsx` (uso personale)
+- [x] Nav iPhone: aggiunto `viewport-fit=cover` (senza, `safe-area-inset-bottom` = 0) + clearance 21px sopra la safe area (HIG: l'home indicator possiede una striscia ~21pt)
+- [x] Menu stato: posizionamento viewport-aware — si apre verso l'alto se manca spazio sotto (evita nav/bordo schermo), si ancora a sinistra se sborderebbe a sinistra; z-50 sopra la nav
+- [x] Nuovo stato memorizzato `paused` ("In pausa", grigio pietra): serie iniziate ma in attesa — esclusa da "Guarda ora" (che legge solo `watching`). Toccati: status-menu, library.ts, watch-next.ts, schema (commento), shows/page, show/[id], ui.tsx, globals.css. Nessuna migrazione (colonna text)
+- [x] Build ok, deploy Fly
