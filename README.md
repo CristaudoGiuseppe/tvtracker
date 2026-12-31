@@ -34,7 +34,7 @@ Then go to **Settings → Import** to bring in a TV Time export, or **Explore** 
 
 Notes:
 
-- Set `TVTRACKER_PORT` in `.env` to publish on a different host port (container always listens on 3000 internally; default host port is 3100).
+- Set `TVTRACKER_PORT` in `.env` to publish on a different host port (container always listens on 8080 internally; default host port is 3100).
 - Leave `DATA_DIR=./data` in `.env` — it only affects `npm run dev`. In Docker, `docker-compose.yml` pins `DATA_DIR=/data` regardless.
 
 ## Where your data lives

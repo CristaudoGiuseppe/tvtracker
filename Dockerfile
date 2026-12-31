@@ -1,62 +1,22 @@
-# syntax=docker/dockerfile:1
-
-# ---- deps: install node_modules, compiling better-sqlite3's native addon ----
-FROM node:22-slim AS deps
+FROM node:26-slim AS build
 WORKDIR /app
-# python3/make/g++ are the node-gyp fallback path in case prebuild-install
-# can't find a prebuilt binary for this platform/arch/Node ABI. All three
-# stages share the same node:22-slim base image, so whatever native binary
-# gets built here (build/Release/better_sqlite3.node) is ABI-compatible
-# with the runner stage below.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3 make g++ \
-    && rm -rf /var/lib/apt/lists/*
-# node:22-slim bundles an older npm that chokes on this project's
-# lockfile (npm ci reports optional esbuild platform packages as
-# "Missing from lock file" even though they're present) — upgrade npm
-# first to match the version the lockfile was generated with.
-RUN npm install -g npm@11
 COPY package.json package-lock.json ./
 RUN npm ci
-
-# ---- builder: compile the Next.js standalone server ----
-FROM node:22-slim AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+RUN NODE_OPTIONS=--max-old-space-size=3072 npm run build
 
-# ---- runner: minimal production image ----
-FROM node:22-slim AS runner
+FROM node:26-slim
 WORKDIR /app
-ENV NODE_ENV=production
-ENV DATA_DIR=/data
-ENV PORT=3000
-ENV HOSTNAME=0.0.0.0
-
-# Next.js standalone output traces node_modules statically (via @vercel/nft)
-# and can miss native addons that are resolved dynamically at runtime, like
-# better-sqlite3's build/Release/*.node lookup (via the `bindings` package).
-# Copy the fully-built better-sqlite3 package explicitly so the compiled
-# binary from the deps stage is guaranteed to be present, regardless of
-# what the tracer picked up.
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
-COPY --from=builder /app/public ./public
-
-COPY --from=deps /app/node_modules/better-sqlite3 ./node_modules/better-sqlite3
-COPY --from=deps /app/node_modules/bindings ./node_modules/bindings
-COPY --from=deps /app/node_modules/file-uri-to-path ./node_modules/file-uri-to-path
-
-# node:22-slim ships a built-in non-root `node` user (uid/gid 1000). /data
-# is a bind mount from the host (./data:/data); on Docker Desktop for
-# Mac/Windows the file-sharing layer maps host permissions loosely so any
-# container uid can write to it. On native Linux hosts, chown the host
-# ./data directory to uid 1000 if you hit permission errors.
-RUN mkdir -p /data && chown -R node:node /data /app
+ENV NODE_ENV=production PORT=8080 HOSTNAME=0.0.0.0 DATA_DIR=/data
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
+# Next can miss the compiled file, so copy better-sqlite3 whole.
+COPY --from=build /app/node_modules/better-sqlite3 ./node_modules/better-sqlite3
+COPY --from=build /app/node_modules/bindings ./node_modules/bindings
+COPY --from=build /app/node_modules/file-uri-to-path ./node_modules/file-uri-to-path
+RUN mkdir -p /data && chown node:node /data
 USER node
-
-EXPOSE 3000
-VOLUME /data
-
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s CMD ["node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "server.js"]
