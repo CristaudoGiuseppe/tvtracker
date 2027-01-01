@@ -1,92 +1,97 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import { getUpcoming } from "@/lib/watch-next";
-import { EmptyState, PageHeader, Poster } from "@/components/ui";
-import { CalendarIcon } from "@/components/icons";
-import { formatDayHeaderIt } from "@/lib/format";
+import { groupUpcoming, type UpcomingGroup, type UpcomingRow } from "@/lib/upcoming-groups";
+import { countdownIt, daysUntil, formatDayHeaderIt } from "@/lib/format";
+import { EmptyState, Page, PageTitle, Thumb } from "@/components/ui";
 
+export const metadata: Metadata = { title: "Uscite" };
 export const dynamic = "force-dynamic";
 
-type Item = ReturnType<typeof getUpcoming>[number];
+const MONTH_SHORT = new Intl.DateTimeFormat("it-IT", { month: "short", timeZone: "UTC" });
+const MONTH_LONG = new Intl.DateTimeFormat("it-IT", { month: "long", timeZone: "UTC" });
 
-function groupByDate(items: Item[]): { date: string; items: Item[] }[] {
-  const groups: { date: string; items: Item[] }[] = [];
-  for (const item of items) {
-    const date = item.episode.airDate!;
-    const last = groups[groups.length - 1];
-    if (last && last.date === date) last.items.push(item);
-    else groups.push({ date, items: [item] });
+function byMonth(groups: UpcomingGroup[]): { month: string; days: UpcomingGroup[] }[] {
+  const months: { month: string; days: UpcomingGroup[] }[] = [];
+  for (const group of groups) {
+    const month = group.date.slice(0, 7);
+    const last = months[months.length - 1];
+    if (last?.month === month) last.days.push(group);
+    else months.push({ month, days: [group] });
   }
-  return groups;
+  return months;
 }
 
-function EpisodeRow({ item }: { item: Item }) {
-  const { show, episode, isSeasonPremiere } = item;
+/** "S4 E7, Il bosco", "S16 E9–10, 2 episodi" or, for a premiere, "S2 E1–8, nuova stagione". */
+function rowDetail(r: UpcomingRow): string {
+  const range = r.count > 1 ? `${r.from}–${r.to}` : String(r.from);
+  const number = r.seasonNumber === 0 ? `Speciale ${range}` : `S${r.seasonNumber} E${range}`;
+  const what = r.isSeasonPremiere ? "nuova stagione" : r.count > 1 ? `${r.count} episodi` : r.name;
+  return what ? `${number}, ${what}` : number;
+}
+
+function Day({ date, rows }: UpcomingGroup) {
+  const days = daysUntil(date);
   return (
-    <div className="flex items-center gap-4 py-3">
-      <div className="w-12 shrink-0">
-        <Poster path={show.posterPath} alt={show.name} size="w185" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-muted">
-            S{episode.seasonNumber} · E{episode.episodeNumber}
-          </span>
-          <span className="truncate text-sm font-semibold text-ink">{show.name}</span>
-          {isSeasonPremiere && (
-            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[0.7rem] font-medium text-accent">
-              Premiere stagione
-            </span>
-          )}
-        </div>
-        {episode.name && (
-          <p className="mt-1 truncate text-sm text-muted">{episode.name}</p>
-        )}
-      </div>
-    </div>
+    <li className="flex gap-3">
+      <time dateTime={date} className="relative w-11 shrink-0 pt-2.5">
+        <span aria-hidden="true">
+          <span className="block text-lg font-bold">{Number(date.slice(8))}</span>
+          <span className="block text-sm text-muted">{MONTH_SHORT.format(new Date(date))}</span>
+        </span>
+        <span className="sr-only">
+          {formatDayHeaderIt(date)}
+          {days > 1 && `, ${countdownIt(date)}`}
+        </span>
+      </time>
+      <ul className="min-w-0 flex-1">
+        {rows.map((r) => (
+          <li key={`${r.show.tmdbId}-${r.seasonNumber}-${r.from}`}>
+            <Link href={`/show/${r.show.tmdbId}`} className="flex min-h-16 items-center gap-3 rounded-md">
+              <Thumb path={r.show.posterPath} />
+              <span className="min-w-0 flex-1">
+                <span className="snug block truncate font-bold">{r.show.name}</span>
+                <span className="block truncate text-sm text-muted">{rowDetail(r)}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <span aria-hidden="true" className="w-12 shrink-0 pt-[22px] text-right text-sm text-muted">
+        {days > 1 ? `${days} gg` : countdownIt(date)}
+      </span>
+    </li>
   );
 }
 
 export default function UpcomingPage() {
-  const upcoming = getUpcoming(90);
-  const groups = groupByDate(upcoming);
+  const months = byMonth(groupUpcoming(getUpcoming(90)));
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title="In uscita"
-        subtitle={
-          upcoming.length
-            ? "I prossimi episodi delle serie che segui, giorno per giorno."
-            : "Le prossime uscite delle serie che segui."
-        }
-      />
-
-      {groups.length === 0 ? (
+    <Page>
+      <PageTitle title="Uscite" />
+      {months.length === 0 ? (
         <EmptyState
-          icon={<CalendarIcon />}
           title="Nessuna uscita in programma"
-          description="Man mano che le serie che segui annunciano nuove date, gli episodi in arrivo compariranno qui, raggruppati per giorno."
+          description="Qui compaiono i nuovi episodi delle serie che segui, appena hanno una data nei prossimi 90 giorni."
         />
       ) : (
-        <div className="space-y-10">
-          {groups.map((group) => (
-            <section key={group.date}>
-              <div className="mb-1 flex items-baseline gap-3 border-b border-line pb-2">
-                <h2 className="text-sm font-bold uppercase tracking-wide text-accent">
-                  {formatDayHeaderIt(group.date)}
-                </h2>
-                <span className="text-xs tabular-nums text-faint">
-                  {group.items.length} {group.items.length === 1 ? "episodio" : "episodi"}
-                </span>
-              </div>
-              <div className="divide-y divide-line/60">
-                {group.items.map((item) => (
-                  <EpisodeRow key={item.episode.tmdbId} item={item} />
+        <div className="mt-4 lg:mt-8 lg:grid lg:grid-cols-2 lg:gap-x-12 lg:gap-y-8">
+          {months.map(({ month, days }) => (
+            <section key={month} className="relative min-w-0">
+              {/* On a phone every date already names its month */}
+              <h2 className="sr-only text-lg font-bold first-letter:uppercase lg:not-sr-only lg:mb-2">
+                {MONTH_LONG.format(new Date(`${month}-01`))}
+              </h2>
+              <ol>
+                {days.map((group) => (
+                  <Day key={group.date} {...group} />
                 ))}
-              </div>
+              </ol>
             </section>
           ))}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

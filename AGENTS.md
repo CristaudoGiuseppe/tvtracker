@@ -9,7 +9,7 @@ Single-user, self-hosted TV/movie tracker (TV Time replacement) with a lossless 
 ## Commands
 
 ```bash
-npx vitest run                 # full test suite (195 tests) — must stay green
+npx vitest run                 # full test suite — must stay green
 npx vitest run tests/foo.test.ts   # focused run while iterating
 npx tsc --noEmit               # typecheck — must stay clean
 npx next build                 # production build — must pass before calling UI work done
@@ -32,12 +32,18 @@ Secrets live in `.env` (git-ignored): `TMDB_API_KEY`, `TMDB_READ_TOKEN`, optiona
 | `src/lib/watch-next.ts`, `stats.ts` | Read-only computation. Season 0 (specials) is excluded from progress/watch-next/up-to-date. "Aired" = `airDate <= today (UTC date string)`. Rewatches count once for progress, every time for stats minutes. |
 | `src/lib/importer/` | `parse.ts` (CSV/ZIP → ParsedExport, warnings never throw) → `match.ts` (settings overrides first, then TVDB→TMDB `/find`; movies by name+year) → `run.ts` (pure `dryRun`, idempotent `runImport`; unmatched/mismatched items are REPORTED, never silently dropped — this is the project's paramount invariant). |
 | `src/app/api/**` | Thin handlers: validation + delegation only, zero business logic. Errors: validation → 400, `TmdbError` → 502, else 500 `{error}`. Next 15: `params` is a Promise — await it. |
-| `src/components/ui.tsx` | Design-system primitives (Poster, CheckinButton, StatusBadge…). Dark-only theme, tokens in `globals.css` via Tailwind 4 `@theme`. UI copy is Italian; code/comments English. |
+| `src/components/ui.tsx` | Design-system primitives (Page, Button, CheckRing, Poster, BigFact, status glyphs…). Dark-only theme, tokens in `globals.css` via Tailwind 4 `@theme`; the default colour, type and radius scales are reset, so an off-system class like `text-3xl` silently produces no CSS. Not a client module: server pages call `cn` and `buttonClass`, so anything stateful gets its own file. UI copy is Italian; code/comments English. |
+| `src/components/season-strip.tsx` | The "box set" progress mark. Fed by `SeasonCells` (`s` seen, `m` missing, `u` unaired, one char per episode) from `lib/season-progress.ts`. Replaces progress bars and percentages everywhere. |
+| `src/components/art.tsx` | `ArtPage`, the artwork-lit page used by Guarda, show and film. Only place that blurs images. Text sits on the veil, never on the sharp picture. |
+| `src/components/sheet.tsx` | Every menu, filter and confirmation, on native `<dialog>`. Bulk or destructive actions go through `ConfirmSheet`. |
 
 ## Domain semantics that bite
 
 - `watches` table: unique on `(kind, episodeId, movieId, rewatchIndex)`; a rewatch = new row with incremented `rewatchIndex`. Import idempotency keys on `(kind, episodeId, watchedAt)`.
 - `library_shows.status` stored values: `watching | finished | stopped | for_later`. The DISPLAY splits `watching` into `to_start` and `up_to_date` (computed) — mapping lives in the screens, not the DB.
+- The accent colour means "next to watch": the main check-in button and the next-episode mark, nothing else. Seen is chalk (`ink`).
+- Guarda's order is frozen for the visit: a check-in advances a show in place so rows never move under the thumb.
+- Marking the whole show also sets it to `finished` (`markShowWatched`); the UI must say so before doing it.
 - Favorite toggle API: send `{favorite: true}` to toggle; `favorite: false` is a no-op by design.
 - Timestamps are plain-text UTC strings compared lexically — never round-trip them through `Date` for bucketing (string-slice instead).
 - `.gitignore` uses anchored `/import/` deliberately — a bare `import/` pattern once swallowed `src/app/api/import/`. Watch for the same trap with `data/`.

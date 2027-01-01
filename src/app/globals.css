@@ -1,107 +1,102 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------ *
- * Visto design tokens — dark cinematic canvas, single amber accent.
- * Tailwind v4: @theme values generate utilities (bg-*, text-*, ring-*,
- * rounded-*, shadow-*, ease-*, animate-*).
+ * Visto design tokens. Two mood colours (bottle green, chalk) and one
+ * accent. Pink means "the next thing to watch" and nothing else.
+ * The default colour and type scales are reset, so an off-system class
+ * such as text-3xl or bg-zinc-900 produces no CSS.
  * ------------------------------------------------------------------ */
 @theme {
-  /* Surfaces — neutrals tinted toward the blue-black canvas hue */
-  --color-canvas: #0b0e14;
-  --color-surface: #141926;
-  --color-surface-2: #1b2233;
-  --color-line: #262d40;
-  --color-line-strong: #333c54;
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
 
-  /* Ink — never pure white; tinted cool */
-  --color-ink: #eef1f8;
-  --color-muted: #949cb2;
-  --color-faint: #616a80;
+  --color-canvas: #0b251c;
+  --color-surface: #143026;
+  --color-raised: #1e3e32;
+  --color-line: #325246; /* decorative only, below 3:1 */
+  --color-edge: #7b968b; /* boundaries of things you can touch */
 
-  /* Accent — one warm amber, used sparingly for actions & check-ins */
-  --color-accent: #f5a623;
-  --color-accent-hi: #ffbe4d;
-  --color-accent-press: #d98c12;
-  --color-accent-ink: #1a1204; /* readable dark text on amber fill */
+  --color-ink: #e8ede1;
+  --color-muted: #adc0b3;
 
-  /* Library-status hues — desaturated, distinct, never neon */
-  --color-watching: #f5a623; /* In visione  */
-  --color-paused: #a8a29e; /* In pausa    */
-  --color-tostart: #bf8fd6; /* Da iniziare */
-  --color-caughtup: #34c4a8; /* In pari     */
-  --color-towatch: #7089c9; /* Da vedere   */
-  --color-finished: #63c284; /* Finite      */
-  --color-dropped: #d47b7b; /* Abbandonate */
+  --color-accent: #fe86c3;
+  --color-accent-press: #e96cad;
+  --color-accent-ink: #0b251c;
+  --color-danger: #f98662;
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
-    sans-serif;
+  /* Pages lit by artwork: a neutral veil, because green turns warm art olive */
+  --color-veil: #0d100f;
+  --color-veil-surface: #141816;
 
-  --radius-xl: 0.85rem;
-  --radius-2xl: 1.15rem;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
-  --shadow-card: 0 1px 2px rgba(3, 5, 10, 0.5),
-    0 12px 32px -16px rgba(0, 0, 0, 0.7);
-  --shadow-pop: 0 16px 48px -12px rgba(0, 0, 0, 0.8);
+  --text-*: initial;
+  --text-nav: 0.75rem;
+  --text-nav--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.75rem;
+  --text-xl--line-height: 2rem;
+  /* 72px, easing down only on phones narrower than 390px */
+  --text-display: clamp(3.5rem, 18.4vw, 4.5rem);
+  --text-display--line-height: 1;
 
-  /* Liquid-glass floating nav — translucent capsule over the dark canvas.
-     Fill is a top-lit vertical gradient; blur+saturate lets colour bleed
-     through; the ring (::before) carries the specular top highlight. */
-  --glass-blur: 22px;
-  --glass-saturate: 190%;
-  --glass-fill-top: color-mix(in oklab, var(--color-surface-2) 74%, transparent);
-  --glass-fill-bottom: color-mix(in oklab, var(--color-canvas) 82%, transparent);
-  --glass-shadow: 0 18px 48px -16px rgba(0, 0, 0, 0.8),
-    0 4px 14px -6px rgba(0, 0, 0, 0.55);
-  --glass-highlight: color-mix(in oklab, #fff 26%, transparent);
+  --font-weight-*: initial;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
 
-  /* Motion — exponential ease-out for natural deceleration */
-  --ease-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --radius-*: initial;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
 
+  --shadow-*: initial;
+  --shadow-pop: 0 16px 48px -12px rgb(0 0 0 / 0.8);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
-  --animate-check-pop: check-pop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-fade-up: fade-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-indeterminate: indeterminate 1.15s cubic-bezier(0.65, 0, 0.35, 1)
-    infinite;
-}
-
-@keyframes indeterminate {
-  0% {
-    transform: translateX(-120%);
-  }
-  100% {
-    transform: translateX(340%);
-  }
+  --animate-indeterminate: indeterminate 1.15s ease-in-out infinite;
+  --animate-pop: pop 0.24s var(--ease-out);
+  --animate-rise: rise 0.18s var(--ease-out);
+  --animate-fade: fade 0.15s linear;
 }
 
 @keyframes shimmer {
-  0% {
+  from {
     background-position: -150% 0;
   }
-  100% {
+  to {
     background-position: 150% 0;
   }
 }
-
-@keyframes check-pop {
-  0% {
-    transform: scale(1);
-  }
-  40% {
-    transform: scale(1.22);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes fade-up {
+@keyframes indeterminate {
   from {
-    opacity: 0;
-    transform: translateY(10px);
+    transform: translateX(-120%);
   }
   to {
-    opacity: 1;
-    transform: none;
+    transform: translateX(340%);
+  }
+}
+@keyframes pop {
+  40% {
+    transform: scale(1.15);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
   }
 }
 
@@ -111,86 +106,90 @@
   }
 
   html {
+    color-scheme: dark;
+    background-color: var(--color-canvas);
     -webkit-tap-highlight-color: transparent;
+    scrollbar-color: var(--color-line) transparent;
+  }
+
+  /* Overscroll and the browser chrome follow the page's own background */
+  html:has([data-art]) {
+    background-color: var(--color-veil);
   }
 
   body {
-    background-color: var(--color-canvas);
-    /* faint warm key-light from the top edge — cinematic, not a glow */
-    background-image: radial-gradient(
-      120% 60% at 50% -20%,
-      color-mix(in oklab, var(--color-accent) 6%, transparent),
-      transparent 55%
-    );
-    background-attachment: fixed;
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  summary {
+    cursor: pointer;
+  }
+
+  /* One focus style for the whole app */
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
   }
 
   ::selection {
-    background: color-mix(in oklab, var(--color-accent) 30%, transparent);
-    color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-canvas);
   }
 
-  /* Themed scrollbars keep the dark canvas coherent */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-line-strong) transparent;
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgb(5 12 9 / 0.7);
+    animation: fade 0.15s linear;
   }
 }
 
-@layer components {
-  /* The liquid-glass capsule. Fill + blur + soft drop shadow live here;
-     the specular top highlight is a masked gradient ring in ::before.
-     The base fill's opacity is deliberately high enough to keep the bar
-     legible where backdrop-filter is unsupported — it doubles as the
-     no-blur fallback, so don't thin it out in a refactor. */
-  .glass-nav {
-    position: relative;
-    isolation: isolate;
-    background: linear-gradient(
-      to bottom,
-      var(--glass-fill-top),
-      var(--glass-fill-bottom)
-    );
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    -webkit-backdrop-filter: blur(var(--glass-blur))
-      saturate(var(--glass-saturate));
-    box-shadow: var(--glass-shadow);
-  }
+/* Archivo's width axis: narrow for numbers and long titles */
+@utility narrow {
+  font-stretch: 75%;
+}
+@utility snug {
+  font-stretch: 88%;
+}
 
-  /* Hairline specular ring — brightest along the top edge, fading down the
-     sides. Rendered as a 1px gradient border via mask-composite. */
-  .glass-nav::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(
-      to bottom,
-      var(--glass-highlight),
-      color-mix(in oklab, #fff 6%, transparent) 30%,
-      transparent 65%
-    );
-    -webkit-mask: linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    pointer-events: none;
-  }
+/* Icons keep one stroke weight at every size */
+.icon * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* Sharp artwork dissolving into its own light; eased so no band shows */
+.art-fade {
+  mask-image: linear-gradient(
+    #000 45%,
+    rgb(0 0 0 / 0.74) 58%,
+    rgb(0 0 0 / 0.35) 74%,
+    rgb(0 0 0 / 0.09) 90%,
+    transparent
+  );
+}
+
+.nav-bar {
+  background-color: var(--color-surface);
+}
+html:has([data-art]) .nav-bar {
+  background-color: var(--color-veil-surface);
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
+    animation-name: fade !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: opacity, color, background-color !important;
+    scroll-behavior: auto !important;
   }
 }

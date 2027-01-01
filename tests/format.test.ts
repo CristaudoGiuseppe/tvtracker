@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  relativeTimeIt,
   formatDateIt,
   daysUntil,
   countdownIt,
@@ -9,26 +8,6 @@ import {
 } from '../src/lib/format';
 
 const NOW = new Date('2026-07-08T12:00:00Z');
-
-describe('relativeTimeIt', () => {
-  it('returns "ora" for very recent', () => {
-    expect(relativeTimeIt('2026-07-08 11:59:40', NOW)).toBe('ora');
-  });
-  it('singular vs plural minutes/hours', () => {
-    expect(relativeTimeIt('2026-07-08 11:58:00', NOW)).toBe('2 minuti fa');
-    expect(relativeTimeIt('2026-07-08 10:00:00', NOW)).toBe('2 ore fa');
-    expect(relativeTimeIt('2026-07-08 11:00:00', NOW)).toBe('1 ora fa');
-  });
-  it('yesterday and days', () => {
-    expect(relativeTimeIt('2026-07-07 12:00:00', NOW)).toBe('ieri');
-    expect(relativeTimeIt('2026-07-05 12:00:00', NOW)).toBe('3 giorni fa');
-  });
-  it('weeks, months, years', () => {
-    expect(relativeTimeIt('2026-06-24 12:00:00', NOW)).toBe('2 settimane fa');
-    expect(relativeTimeIt('2026-04-08 12:00:00', NOW)).toBe('3 mesi fa');
-    expect(relativeTimeIt('2024-07-08 12:00:00', NOW)).toBe('2 anni fa');
-  });
-});
 
 describe('formatDateIt', () => {
   it('formats an it-IT date', () => {

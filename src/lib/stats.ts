@@ -17,7 +17,7 @@ export interface Stats {
 
 const DEFAULT_EPISODE_RUNTIME = 40;
 const MONTHS_WINDOW = 24;
-const TOP_SHOWS_LIMIT = 10;
+const TOP_SHOWS_LIMIT = 40;
 const TOP_GENRES_LIMIT = 8;
 
 function parseGenres(json: string | null): string[] {

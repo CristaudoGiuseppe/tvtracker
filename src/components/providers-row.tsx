@@ -1,94 +1,108 @@
-// "Dove guardarla" — streaming availability (JustWatch data via TMDB).
-// Server component: parses the stored ProvidersJson, renders the flatrate row
-// prominently and rent/buy under a native <details> subsection. Renders nothing
-// when there is no availability data, so callers can drop it in unconditionally.
-import type { ProvidersJson, ProviderEntry } from "@/lib/tmdb";
+"use client";
+
+// What closes a title's page: the plot, the genres and where to watch it.
+// Each piece renders nothing when TMDB has no data for it.
+import { useEffect, useRef, useState } from "react";
+import type { ProviderEntry, ProvidersJson } from "@/lib/tmdb";
+import { cn } from "./ui";
 
 const TMDB_LOGO = "https://image.tmdb.org/t/p/w92";
 
-function parse(json: string | null | undefined): ProvidersJson | null {
+export function Overview({ text, facts }: { text: string | null; facts: string[] }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [clamped, setClamped] = useState(false);
+
+  // Only offer "Leggi tutto" when four lines are not enough at this width
+  useEffect(() => {
+    const p = ref.current;
+    if (!p || open) return;
+    const observer = new ResizeObserver(() => setClamped(p.scrollHeight > p.clientHeight + 1));
+    observer.observe(p);
+    return () => observer.disconnect();
+  }, [open]);
+
+  if (!text && facts.length === 0) return null;
+  return (
+    <section aria-label="Trama" className="max-w-prose">
+      {text && (
+        <p ref={ref} className={cn("text-muted", !open && "line-clamp-4")}>
+          {text}
+        </p>
+      )}
+      {clamped && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="min-h-11 rounded-sm font-bold underline underline-offset-4"
+        >
+          {open ? "Mostra meno" : "Leggi tutto"}
+        </button>
+      )}
+      {facts.length > 0 && (
+        <p className={cn("text-sm text-muted", text && !clamped && "mt-2")}>{facts.join(", ")}</p>
+      )}
+    </section>
+  );
+}
+
+function parse(json: string | null): ProvidersJson | null {
   if (!json) return null;
   try {
-    const p = JSON.parse(json) as ProvidersJson;
-    const total = (p.flatrate?.length ?? 0) + (p.rent?.length ?? 0) + (p.buy?.length ?? 0);
-    return total > 0 ? p : null;
+    return JSON.parse(json) as ProvidersJson;
   } catch {
     return null;
   }
 }
 
-function Logo({ provider, size }: { provider: ProviderEntry; size: "lg" | "sm" }) {
-  const dim = size === "lg" ? "h-12 w-12" : "h-9 w-9";
+function Logos({ providers }: { providers: ProviderEntry[] }) {
   return (
-    <div
-      title={provider.name}
-      className={`${dim} shrink-0 overflow-hidden rounded-xl bg-surface-2 ring-1 ring-line/70 transition-transform duration-150 ease-quint hover:-translate-y-0.5 hover:ring-line-strong`}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`${TMDB_LOGO}${provider.logoPath}`}
-        alt={provider.name}
-        loading="lazy"
-        decoding="async"
-        className="h-full w-full object-cover"
-      />
-    </div>
+    <ul className="mt-2 flex flex-wrap gap-3">
+      {providers.map((p) => (
+        <li key={p.id}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`${TMDB_LOGO}${p.logoPath}`}
+            alt={p.name}
+            title={p.name}
+            loading="lazy"
+            decoding="async"
+            className="size-12 rounded-md bg-raised object-cover"
+          />
+        </li>
+      ))}
+    </ul>
   );
 }
 
-export function ProvidersRow({ json }: { json: string | null | undefined }) {
+export function ProvidersRow({ title, json }: { title: string; json: string | null }) {
   const providers = parse(json);
-  if (!providers) return null;
-
-  // Defensive defaults: a stored shape missing an array key must never crash a detail page.
-  const flatrate = providers.flatrate ?? [];
-  const rent = providers.rent ?? [];
-  const buy = providers.buy ?? [];
-  const secondary = [...rent, ...buy];
-  // Rent and buy frequently overlap; de-dupe by provider id for the subsection.
-  const secondaryUnique = secondary.filter(
-    (p, i) => secondary.findIndex((q) => q.id === p.id) === i,
+  const flatrate = providers?.flatrate ?? [];
+  // Rent and buy mostly overlap: one list, each provider once
+  const paid = [...(providers?.rent ?? []), ...(providers?.buy ?? [])].filter(
+    (p, i, all) => all.findIndex((q) => q.id === p.id) === i,
   );
+  if (flatrate.length + paid.length === 0) return null;
 
   return (
-    <section aria-labelledby="providers-heading" className="border-t border-line pt-8">
-      <h2
-        id="providers-heading"
-        className="text-xs font-semibold uppercase tracking-[0.14em] text-faint"
-      >
-        Dove guardarla
-      </h2>
-
-      {flatrate.length > 0 ? (
-        <div className="mt-4">
-          <p className="text-sm text-muted">In abbonamento</p>
-          <div className="mt-3 flex flex-wrap gap-2.5">
-            {flatrate.map((p) => (
-              <Logo key={p.id} provider={p} size="lg" />
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {secondaryUnique.length > 0 ? (
-        <details className="group mt-5">
-          <summary className="inline-flex cursor-pointer select-none list-none items-center gap-1.5 text-sm text-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
-            <span className="text-faint transition-transform duration-150 ease-quint group-open:rotate-90">
-              ›
-            </span>
+    <section>
+      <h2 className="text-lg font-bold">{title}</h2>
+      {flatrate.length > 0 && (
+        <>
+          <p className="mt-2 text-sm text-muted">In abbonamento</p>
+          <Logos providers={flatrate} />
+        </>
+      )}
+      {paid.length > 0 && (
+        <details className="mt-2">
+          <summary className="flex min-h-11 w-fit items-center rounded-sm font-bold underline underline-offset-4 [&::-webkit-details-marker]:hidden">
             Noleggio e acquisto
           </summary>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {secondaryUnique.map((p) => (
-              <Logo key={p.id} provider={p} size="sm" />
-            ))}
-          </div>
+          <Logos providers={paid} />
         </details>
-      ) : null}
-
-      <p className="mt-6 text-xs text-faint">
-        Dati di disponibilità forniti da JustWatch
-      </p>
+      )}
+      <p className="mt-4 text-sm text-muted">Dati di disponibilità forniti da JustWatch.</p>
     </section>
   );
 }

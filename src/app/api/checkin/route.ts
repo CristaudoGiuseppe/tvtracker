@@ -1,4 +1,4 @@
-import { checkInEpisode, checkInMovie, uncheckEpisode, setMovieState } from '../../../lib/library';
+import { checkInEpisode, checkInMovie, uncheckEpisode, uncheckMovie, setMovieState } from '../../../lib/library';
 import { getShowProgressByEpisode } from '../../../lib/watch-next';
 
 export async function POST(request: Request): Promise<Response> {
@@ -29,10 +29,11 @@ export async function POST(request: Request): Promise<Response> {
           episodeNumber: progress.nextEpisode.episodeNumber,
           name: progress.nextEpisode.name,
           stillPath: progress.nextEpisode.stillPath,
+          runtime: progress.nextEpisode.runtime,
         }
       : null;
     const progressOut = progress
-      ? { airedCount: progress.airedCount, watchedCount: progress.watchedCount }
+      ? { airedCount: progress.airedCount, watchedCount: progress.watchedCount, seasons: progress.seasons }
       : null;
     return Response.json({ ok: true, next, progress: progressOut }, { status: 201 });
   } catch (err) {
@@ -44,10 +45,13 @@ export async function DELETE(request: Request): Promise<Response> {
   try {
     const body = await request.json().catch(() => ({}));
     const episodeId = body?.episodeId;
-    if (typeof episodeId !== 'number') {
-      return Response.json({ error: 'episodeId is required' }, { status: 400 });
+    const movieId = body?.movieId;
+    const hasEpisode = typeof episodeId === 'number';
+    if (hasEpisode === (typeof movieId === 'number')) {
+      return Response.json({ error: 'exactly one of episodeId or movieId is required' }, { status: 400 });
     }
-    uncheckEpisode(episodeId);
+    if (hasEpisode) uncheckEpisode(episodeId);
+    else uncheckMovie(movieId);
     return Response.json({ ok: true }, { status: 200 });
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 });

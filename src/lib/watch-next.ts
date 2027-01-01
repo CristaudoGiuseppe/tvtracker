@@ -1,6 +1,7 @@
 import { eq, and } from 'drizzle-orm';
 import { getDb } from '../db';
 import { shows, seasons, episodes, libraryShows, watches, ratings } from '../db/schema';
+import { seasonCells, type SeasonCells } from './season-progress';
 import type { ProviderEntry, ProvidersJson } from './tmdb';
 
 export type ShowRow = typeof shows.$inferSelect;
@@ -14,6 +15,7 @@ export interface ShowProgress {
   watchedCount: number;
   nextEpisode: EpisodeRow | null;
   upToDate: boolean;
+  seasons: SeasonCells[];
 }
 
 /**
@@ -52,7 +54,8 @@ function computeProgress(eps: EpisodeRow[], watchedEpisodeIds: Set<number>, toda
   const sorted = [...nonSpecial].sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber);
   const nextEpisode = sorted.find(e => isAired(e.airDate, todayStr) && !watchedEpisodeIds.has(e.tmdbId)) ?? null;
   const upToDate = airedCount > 0 && watchedCount >= airedCount;
-  return { airedCount, watchedCount, nextEpisode, upToDate };
+  const cells = seasonCells(nonSpecial.map(e => ({ ...e, watched: watchedEpisodeIds.has(e.tmdbId) })), todayStr);
+  return { airedCount, watchedCount, nextEpisode, upToDate, seasons: cells };
 }
 
 function watchedEpisodeIdsForShow(showId: number): Set<number> {
@@ -158,40 +161,74 @@ export function getShowProgressByEpisode(episodeTmdbId: number): ShowProgress | 
   return getShowProgress(ep.showId);
 }
 
+interface LibraryEntry {
+  show: ShowRow;
+  lib: LibraryShowRow;
+  progress: ShowProgress;
+  lastWatchedAt: string | null;
+}
+
+/** Every library show with its progress, in library order. Loads each table once: with 350 shows, querying per show took over twice as long. */
+function loadLibrary(): LibraryEntry[] {
+  const db = getDb();
+  const todayStr = today();
+  const showById = new Map(db.select().from(shows).all().map(s => [s.tmdbId, s]));
+
+  const episodesByShow = new Map<number, EpisodeRow[]>();
+  for (const e of db.select().from(episodes).all()) {
+    const list = episodesByShow.get(e.showId);
+    if (list) list.push(e);
+    else episodesByShow.set(e.showId, [e]);
+  }
+
+  const watchedByShow = new Map<number, { ids: Set<number>; last: string }>();
+  const watchRows = db
+    .select({ showId: watches.showId, episodeId: watches.episodeId, watchedAt: watches.watchedAt })
+    .from(watches)
+    .where(eq(watches.kind, 'episode'))
+    .all();
+  for (const w of watchRows) {
+    if (w.showId === null) continue;
+    const seen = watchedByShow.get(w.showId) ?? { ids: new Set<number>(), last: w.watchedAt };
+    if (w.episodeId !== null) seen.ids.add(w.episodeId);
+    if (w.watchedAt > seen.last) seen.last = w.watchedAt;
+    watchedByShow.set(w.showId, seen);
+  }
+
+  return db.select().from(libraryShows).all().flatMap(lib => {
+    const show = showById.get(lib.showId);
+    if (!show) return [];
+    const seen = watchedByShow.get(lib.showId);
+    const progress = computeProgress(episodesByShow.get(lib.showId) ?? [], seen?.ids ?? new Set(), todayStr);
+    return [{ show, lib, progress, lastWatchedAt: seen?.last ?? null }];
+  });
+}
+
 export interface WatchNextItem {
   show: ShowRow;
   lib: LibraryShowRow;
   next: EpisodeRow;
   lastWatchedAt: string | null;
-  progress: { airedCount: number; watchedCount: number };
+  progress: Pick<ShowProgress, 'airedCount' | 'watchedCount' | 'seasons'>;
+}
+
+/** Tells "in pari con tutto" from a library with nothing being watched. */
+export function isWatchingAnything(): boolean {
+  return getDb()
+    .select({ showId: libraryShows.showId })
+    .from(libraryShows)
+    .where(and(eq(libraryShows.status, 'watching'), eq(libraryShows.archived, 0)))
+    .limit(1)
+    .all().length > 0;
 }
 
 /** 'watching', non-archived shows that have a next episode; ordered by last-watch recency desc, never-watched last. */
 export function getWatchNextList(): WatchNextItem[] {
-  const db = getDb();
-  const todayStr = today();
-  const libs = db.select().from(libraryShows).where(and(eq(libraryShows.status, 'watching'), eq(libraryShows.archived, 0))).all();
-
-  const results: WatchNextItem[] = [];
-  for (const lib of libs) {
-    const show = db.select().from(shows).where(eq(shows.tmdbId, lib.showId)).get();
-    if (!show) continue;
-    const eps = db.select().from(episodes).where(eq(episodes.showId, lib.showId)).all();
-    const watchRows = db.select().from(watches).where(and(eq(watches.kind, 'episode'), eq(watches.showId, lib.showId))).all();
-    const watchedIds = new Set(watchRows.map(w => w.episodeId).filter((id): id is number => id !== null));
-    const progress = computeProgress(eps, watchedIds, todayStr);
-    if (!progress.nextEpisode) continue;
-    const lastWatchedAt = watchRows.length
-      ? watchRows.reduce((max, w) => (w.watchedAt > max ? w.watchedAt : max), watchRows[0].watchedAt)
-      : null;
-    results.push({
-      show,
-      lib,
-      next: progress.nextEpisode,
-      lastWatchedAt,
-      progress: { airedCount: progress.airedCount, watchedCount: progress.watchedCount },
-    });
-  }
+  const results = loadLibrary().flatMap(({ show, lib, progress, lastWatchedAt }): WatchNextItem[] => {
+    const { nextEpisode, airedCount, watchedCount, seasons } = progress;
+    if (lib.status !== 'watching' || lib.archived !== 0 || !nextEpisode) return [];
+    return [{ show, lib, next: nextEpisode, lastWatchedAt, progress: { airedCount, watchedCount, seasons } }];
+  });
 
   results.sort((a, b) => {
     if (a.lastWatchedAt === null && b.lastWatchedAt === null) return 0;
@@ -274,16 +311,6 @@ function parseFlatrate(json: string | null): ProviderEntry[] {
   }
 }
 
-function lastWatchedAtForShow(showId: number): string | null {
-  const rows = getDb()
-    .select({ watchedAt: watches.watchedAt })
-    .from(watches)
-    .where(and(eq(watches.kind, 'episode'), eq(watches.showId, showId)))
-    .all();
-  if (rows.length === 0) return null;
-  return rows.reduce((max, r) => (r.watchedAt > max ? r.watchedAt : max), rows[0].watchedAt);
-}
-
 /**
  * Display grouping for the whole library: stored 'watching' splits three ways via progress —
  * 'up_to_date' (all aired episodes watched), 'to_start' (never watched an episode), else 'watching' (in progress).
@@ -292,7 +319,6 @@ function lastWatchedAtForShow(showId: number): string | null {
  * Each item also carries genres, flatrate providers and last-watch timestamp for client-side filter/sort.
  */
 export function getLibraryGrouped(): Record<LibraryGroup, LibraryGroupItem[]> {
-  const db = getDb();
   const grouped: Record<LibraryGroup, LibraryGroupItem[]> = {
     watching: [],
     to_start: [],
@@ -303,18 +329,14 @@ export function getLibraryGrouped(): Record<LibraryGroup, LibraryGroupItem[]> {
     stopped: [],
   };
 
-  const libs = db.select().from(libraryShows).all();
-  for (const lib of libs) {
-    const show = db.select().from(shows).where(eq(shows.tmdbId, lib.showId)).get();
-    if (!show) continue;
-    const progress = getShowProgress(lib.showId);
+  for (const { show, lib, progress, lastWatchedAt } of loadLibrary()) {
     grouped[libraryGroupFor(lib.status, progress)].push({
       show,
       lib,
       progress,
       genres: parseGenres(show.genres),
       providers: parseFlatrate(show.watchProviders),
-      lastWatchedAt: lastWatchedAtForShow(lib.showId),
+      lastWatchedAt,
     });
   }
   return grouped;

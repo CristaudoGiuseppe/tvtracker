@@ -1,3 +1,24 @@
+# Redesign "Il prossimo episodio" 2026-12-31
+
+Spec: `docs/superpowers/specs/2026-12-31-visto-redesign-design.md`. Piano: `docs/superpowers/plans/2026-12-31-visto-redesign.md`.
+
+## Piano
+- [x] Dati: celle per stagione, minuti rimasti, undo film, rimozione voto
+- [x] Fondamenta: token, Archivo, nav, primitive, sheet, cofanetto, pagina illuminata
+- [x] Guarda: codice scritto
+- [x] Guarda: interazioni verificate
+- [x] Serie e film (dettaglio)
+- [x] Librerie Serie e Film
+- [x] Uscite, Statistiche, Cerca, Impostazioni
+- [x] Suite, typecheck, build, sweep a 5 larghezze, review indipendente
+- [ ] Prova su iPhone vero (Safari)
+
+## Review
+- 218 test, typecheck e build di produzione ok. 9 pagine a 5 larghezze (320-1440): nessuno scroll laterale, nessuna immagine rotta, nessun errore in console.
+- La review indipendente ha trovato 12 problemi, tutti chiusi: 11 corretti, 1 rimozione voluta (data dell'ultima visione). I più seri: il doppio tocco segnava due episodi, un "Annulla" vecchio agiva sullo stato sbagliato, un filtro piattaforma poteva far cadere la pagina.
+- Prove fatte solo su copie del DB; checksum del DB reale invariato.
+- Nessuna modifica allo schema, nessuna nuova dipendenza.
+
 # Episodio casuale 2026-07-16 — "Sorprendimi" sulla home
 
 Decisioni utente (via Q&A): pool = prossimo episodio di una serie casuale della coda watch-next (Guarda ora + Guarda dopo, mai fuori ordine); UI = pulsante dado nell'header della home → card in evidenza "Scelto per te" con check-in + "Un altro" (reroll). Pick tutto client-side, nessuna nuova API.

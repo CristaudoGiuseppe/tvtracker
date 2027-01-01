@@ -97,8 +97,8 @@ src/
 └── components/    # design system (ui.tsx) + screen components
 ```
 
-- **Stack:** Next.js 15 · TypeScript · Tailwind CSS 4 · Drizzle ORM + better-sqlite3 · Vitest (195 tests)
-- **Design:** dark cinematic theme, posters-as-interface, optimistic UI with revert-on-failure
+- **Stack:** Next.js 15 · TypeScript · Tailwind CSS 4 · Drizzle ORM + better-sqlite3 · Vitest
+- **Design:** bottle green and chalk, pages lit by each title's artwork, one pink accent that always means "next to watch"; optimistic check-ins with undo
 - **Single user, no auth** — it's yours, on localhost
 
 ## Local development (no Docker)

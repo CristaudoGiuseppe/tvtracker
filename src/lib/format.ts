@@ -1,4 +1,4 @@
-// Italian display formatting for dates, relative time and runtimes.
+// Italian display formatting for dates, countdowns and runtimes.
 // Pure functions (an optional `now` makes them deterministic to test).
 
 /** Parse a stored UTC timestamp ('YYYY-MM-DD HH:MM:SS') or date ('YYYY-MM-DD') into a Date. */
@@ -12,29 +12,6 @@ function dayDiffUtc(from: Date, target: Date): number {
   const a = Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate());
   const b = Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), target.getUTCDate());
   return Math.round((b - a) / 86_400_000);
-}
-
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
-/** "ora", "5 minuti fa", "2 giorni fa", "3 mesi fa"… for a past UTC timestamp. */
-export function relativeTimeIt(dateStr: string, now: Date = new Date()): string {
-  const then = parseUtc(dateStr);
-  const seconds = Math.floor((now.getTime() - then.getTime()) / 1000);
-
-  if (seconds < 45) return "ora";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return plural(Math.max(minutes, 1), "minuto fa", "minuti fa");
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return plural(hours, "ora fa", "ore fa");
-
-  const days = dayDiffUtc(then, now);
-  if (days <= 1) return "ieri";
-  if (days < 7) return plural(days, "giorno fa", "giorni fa");
-  if (days < 30) return plural(Math.floor(days / 7), "settimana fa", "settimane fa");
-  if (days < 365) return plural(Math.floor(days / 30), "mese fa", "mesi fa");
-  return plural(Math.floor(days / 365), "anno fa", "anni fa");
 }
 
 const DATE_FMT = new Intl.DateTimeFormat("it-IT", {

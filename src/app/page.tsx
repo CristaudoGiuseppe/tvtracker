@@ -1,37 +1,37 @@
-import { getWatchNextList, splitWatchNext, type WatchNextItem as WatchNextRow } from "@/lib/watch-next";
-import { SyncOnMount, type WatchNextItem } from "@/components/watch-next-card";
-import { WatchNextHome } from "@/components/watch-next-home";
+import { getWatchNextList, isWatchingAnything, splitWatchNext, type WatchNextItem as WatchNextRow } from "@/lib/watch-next";
+import { WatchNextHome, type QueueItem } from "@/components/watch-next-home";
 
 export const dynamic = "force-dynamic";
 
-function toCardItem({ show, next, lastWatchedAt, progress }: WatchNextRow): WatchNextItem {
+function toQueueItem({ show, next, progress }: WatchNextRow): QueueItem {
   return {
     showId: show.tmdbId,
-    showName: show.name,
+    name: show.name,
     backdropPath: show.backdropPath,
     posterPath: show.posterPath,
+    fallbackRuntime: show.episodeRunTime,
     next: {
       tmdbId: next.tmdbId,
       seasonNumber: next.seasonNumber,
       episodeNumber: next.episodeNumber,
       name: next.name,
+      runtime: next.runtime,
     },
-    lastWatchedAt,
-    progress,
+    seasons: progress.seasons,
   };
 }
 
-export default function WatchNextPage() {
-  const list = getWatchNextList();
-  const { watchNow, watchLater } = splitWatchNext(list);
+export default function WatchPage() {
+  const { watchNow, watchLater } = splitWatchNext(getWatchNextList());
+  // The queue lists never-watched shows last, so the two groups come from one flag.
+  const later = watchLater.map((i) => ({ item: toQueueItem(i), started: i.lastWatchedAt !== null }));
 
   return (
-    <>
-      <SyncOnMount />
-      <WatchNextHome
-        nowItems={watchNow.map(toCardItem)}
-        laterItems={watchLater.map(toCardItem)}
-      />
-    </>
+    <WatchNextHome
+      now={watchNow.map(toQueueItem)}
+      paused={later.filter((l) => l.started).map((l) => l.item)}
+      unstarted={later.filter((l) => !l.started).map((l) => l.item)}
+      watchingAnything={isWatchingAnything()}
+    />
   );
 }

@@ -255,6 +255,20 @@ export function checkInMovie(tmdbId: number, watchedAt?: string): void {
   checkInMovieCore(getDb(), tmdbId, watchedAt);
 }
 
+/** Undo the latest viewing. With no viewing left the movie goes back to the watchlist. */
+export function uncheckMovie(tmdbId: number): void {
+  const db = getDb();
+  db.transaction((tx: Db) => {
+    const existing = tx.select().from(watches).where(and(eq(watches.kind, 'movie'), eq(watches.movieId, tmdbId))).all();
+    if (!existing.length) return;
+    const highest = existing.reduce((a, b) => (b.rewatchIndex > a.rewatchIndex ? b : a));
+    tx.delete(watches).where(eq(watches.id, highest.id)).run();
+    if (existing.length === 1) {
+      tx.update(libraryMovies).set({ state: 'watchlist' }).where(eq(libraryMovies.movieId, tmdbId)).run();
+    }
+  });
+}
+
 // --- ratings ---------------------------------------------------------------
 
 export function rate(kind: 'show' | 'episode' | 'movie', targetId: number, rating: number): void {
@@ -263,4 +277,8 @@ export function rate(kind: 'show' | 'episode' | 'movie', targetId: number, ratin
     .values({ kind, targetId, rating, ratedAt: nowUtc() })
     .onConflictDoUpdate({ target: [ratings.kind, ratings.targetId], set: { rating, ratedAt: nowUtc() } })
     .run();
+}
+
+export function unrate(kind: 'show' | 'episode' | 'movie', targetId: number): void {
+  getDb().delete(ratings).where(and(eq(ratings.kind, kind), eq(ratings.targetId, targetId))).run();
 }

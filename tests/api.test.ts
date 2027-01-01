@@ -26,6 +26,8 @@ vi.mock('../src/lib/library', async importOriginal => {
     markSeasonWatched: vi.fn(actual.markSeasonWatched),
     markShowWatched: vi.fn(actual.markShowWatched),
     rate: vi.fn(actual.rate),
+    unrate: vi.fn(actual.unrate),
+    uncheckMovie: vi.fn(actual.uncheckMovie),
     addMovie: vi.fn(actual.addMovie),
     setMovieState: vi.fn(actual.setMovieState),
     removeMovie: vi.fn(actual.removeMovie),
@@ -59,7 +61,7 @@ import { DELETE as deleteLibraryMovie } from '../src/app/api/library/movies/[id]
 import { PATCH as patchLibraryShow, DELETE as deleteLibraryShow } from '../src/app/api/library/shows/[id]/route';
 import { POST as postCheckin, DELETE as deleteCheckin } from '../src/app/api/checkin/route';
 import { POST as postSeasonWatched } from '../src/app/api/season-watched/route';
-import { POST as postRate } from '../src/app/api/rate/route';
+import { POST as postRate, DELETE as deleteRate } from '../src/app/api/rate/route';
 import { GET as getSearch } from '../src/app/api/search/route';
 import { POST as postImport, PUT as putImport } from '../src/app/api/import/route';
 import { POST as postImportMatch } from '../src/app/api/import/match/route';
@@ -259,9 +261,17 @@ describe('DELETE /api/checkin', () => {
     expect(library.uncheckEpisode).toHaveBeenCalledWith(555);
   });
 
-  it('400s when episodeId is missing', async () => {
-    const res = await deleteCheckin(jsonRequest('http://x/api/checkin', 'DELETE', {}));
-    expect(res.status).toBe(400);
+  it('delegates a movie undo to uncheckMovie', async () => {
+    vi.mocked(library.uncheckMovie).mockReset().mockReturnValue(undefined);
+    const res = await deleteCheckin(jsonRequest('http://x/api/checkin', 'DELETE', { movieId: 777 }));
+    expect(res.status).toBe(200);
+    expect(library.uncheckMovie).toHaveBeenCalledWith(777);
+  });
+
+  it('400s unless exactly one of episodeId or movieId is given', async () => {
+    const none = await deleteCheckin(jsonRequest('http://x/api/checkin', 'DELETE', {}));
+    const both = await deleteCheckin(jsonRequest('http://x/api/checkin', 'DELETE', { episodeId: 1, movieId: 2 }));
+    expect([none.status, both.status]).toEqual([400, 400]);
   });
 });
 
@@ -313,6 +323,24 @@ describe('POST /api/rate', () => {
   it('400s on an out-of-range rating', async () => {
     const res = await postRate(jsonRequest('http://x/api/rate', 'POST', { kind: 'show', targetId: 1, rating: 11 }));
     expect(res.status).toBe(400);
+  });
+});
+
+describe('DELETE /api/rate', () => {
+  beforeEach(() => {
+    vi.mocked(library.unrate).mockReset().mockReturnValue(undefined);
+  });
+
+  it('delegates to unrate', async () => {
+    const res = await deleteRate(jsonRequest('http://x/api/rate', 'DELETE', { kind: 'movie', targetId: 777 }));
+    expect(res.status).toBe(200);
+    expect(library.unrate).toHaveBeenCalledWith('movie', 777);
+  });
+
+  it('400s on an invalid kind or target', async () => {
+    const kind = await deleteRate(jsonRequest('http://x/api/rate', 'DELETE', { kind: 'song', targetId: 1 }));
+    const target = await deleteRate(jsonRequest('http://x/api/rate', 'DELETE', { kind: 'show' }));
+    expect([kind.status, target.status]).toEqual([400, 400]);
   });
 });
 

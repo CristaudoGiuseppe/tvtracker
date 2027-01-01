@@ -1,69 +1,94 @@
 "use client";
 
-// Minimal event-driven toaster. `toast(message)` dispatches a window event;
-// a single <Toaster/> mounted in the layout renders the stack. No context
-// threading — mutation components just call toast() on failure.
-import { useEffect, useState } from "react";
-import { cn } from "./ui";
+// Minimal event-driven toaster: toast() dispatches a window event, a single
+// <Toaster/> in the layout renders the stack. An action (undo) stays longer.
+import { useCallback, useEffect, useState } from "react";
 
-type Variant = "error" | "success";
-type ToastItem = { id: number; message: string; variant: Variant };
+type ToastOptions = {
+  variant?: "error" | "info";
+  action?: { label: string; onClick: () => void };
+};
+type ToastItem = ToastOptions & { id: number; message: string };
 
-const EVENT = "tvt-toast";
+const EVENT = "visto-toast";
+const DISMISS_UNDO = "visto-dismiss-undo";
 
-export function toast(message: string, variant: Variant = "error") {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent(EVENT, { detail: { message, variant } }));
+export function toast(message: string, options: ToastOptions = {}) {
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: { message, ...options } }));
+}
+
+/** Call when a new change starts: from then on an older "Annulla" would act on the wrong state. */
+export function dismissUndo() {
+  window.dispatchEvent(new Event(DISMISS_UNDO));
 }
 
 export function Toaster() {
   const [items, setItems] = useState<ToastItem[]>([]);
+  const remove = useCallback((id: number) => setItems((cur) => cur.filter((t) => t.id !== id)), []);
 
   useEffect(() => {
     let seq = 0;
+    const withoutUndo = (cur: ToastItem[]) => cur.filter((t) => !t.action);
     function onToast(e: Event) {
-      const { message, variant } = (e as CustomEvent).detail as {
-        message: string;
-        variant: Variant;
-      };
-      const id = ++seq;
-      setItems((cur) => [...cur, { id, message, variant }]);
-      window.setTimeout(() => {
-        setItems((cur) => cur.filter((t) => t.id !== id));
-      }, 4000);
+      const item = { id: ++seq, ...(e as CustomEvent).detail } as ToastItem;
+      setItems((cur) => [...(item.action ? withoutUndo(cur) : cur), item]);
     }
+    const onDismiss = () => setItems(withoutUndo);
     window.addEventListener(EVENT, onToast);
-    return () => window.removeEventListener(EVENT, onToast);
+    window.addEventListener(DISMISS_UNDO, onDismiss);
+    return () => {
+      window.removeEventListener(EVENT, onToast);
+      window.removeEventListener(DISMISS_UNDO, onDismiss);
+    };
   }, []);
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 md:inset-x-auto md:bottom-6 md:right-6 md:items-end"
       role="status"
       aria-live="polite"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-50 flex flex-col items-center gap-2 px-4 lg:bottom-6 lg:left-48"
     >
       {items.map((t) => (
-        <div
-          key={t.id}
-          className={cn(
-            "pointer-events-auto flex max-w-sm animate-fade-up items-center gap-2.5 rounded-xl border bg-surface-2 px-4 py-3 text-sm font-medium text-ink shadow-pop",
-            t.variant === "error"
-              ? "border-[color-mix(in_oklab,var(--color-dropped)_55%,var(--color-line))]"
-              : "border-[color-mix(in_oklab,var(--color-finished)_55%,var(--color-line))]",
-          )}
-        >
-          <span
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{
-              backgroundColor:
-                t.variant === "error"
-                  ? "var(--color-dropped)"
-                  : "var(--color-finished)",
-            }}
-          />
-          {t.message}
-        </div>
+        <ToastRow key={t.id} item={t} onDone={remove} />
       ))}
+    </div>
+  );
+}
+
+function ToastRow({ item, onDone }: { item: ToastItem; onDone: (id: number) => void }) {
+  const { id, action, message, variant } = item;
+  // Never disappears under the pointer or while its button has focus
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (held) return;
+    const timer = window.setTimeout(() => onDone(id), action ? 8000 : 4000);
+    return () => window.clearTimeout(timer);
+  }, [held, id, action, onDone]);
+
+  return (
+    <div
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+      className="pointer-events-auto flex min-h-12 w-full max-w-md animate-rise items-center gap-2 rounded-lg bg-ink pl-4 pr-1 text-canvas shadow-pop"
+    >
+      <span className="min-w-0 flex-1 py-3 text-sm">
+        {variant === "error" && <strong>Errore. </strong>}
+        {message}
+      </span>
+      {action && (
+        <button
+          type="button"
+          onClick={() => {
+            onDone(id);
+            action.onClick();
+          }}
+          className="h-11 shrink-0 rounded-md px-3 text-sm font-bold underline underline-offset-4 focus-visible:outline-canvas focus-visible:-outline-offset-4"
+        >
+          {action.label}
+        </button>
+      )}
     </div>
   );
 }

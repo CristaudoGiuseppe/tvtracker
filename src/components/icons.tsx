@@ -10,11 +10,12 @@ function Svg({ children, ...props }: IconProps & { children: React.ReactNode }) 
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       {...props}
+      className={`icon ${props.className ?? ""}`}
     >
       {children}
     </svg>
@@ -52,14 +53,6 @@ export const FilmIcon = (p: IconProps) => (
   </Svg>
 );
 
-// Explore — compass
-export const CompassIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="12" cy="12" r="8.5" />
-    <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
-  </Svg>
-);
-
 // Stats — bar chart
 export const ChartIcon = (p: IconProps) => (
   <Svg {...p}>
@@ -83,24 +76,10 @@ export const CheckIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const InboxIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M3.5 13.5 6 6a2 2 0 0 1 1.9-1.4h8.2A2 2 0 0 1 18 6l2.5 7.5" />
-    <path d="M3.5 13.5V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-4.5h-5a3 3 0 0 1-6 0h-5Z" />
-  </Svg>
-);
-
 export const SearchIcon = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="11" cy="11" r="6.5" />
     <path d="m20 20-3.5-3.5" />
-  </Svg>
-);
-
-// Favorite + rating. Pass fill="currentColor" for the filled (active) state.
-export const StarIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M12 3.5l2.6 5.27 5.82.85-4.21 4.1.99 5.79L12 16.77 6.8 19.5l.99-5.79-4.21-4.1 5.82-.85L12 3.5Z" />
   </Svg>
 );
 
@@ -127,5 +106,29 @@ export const DiceIcon = (p: IconProps) => (
 export const ArrowLeftIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Svg>
+);
+
+export const ChevronRightIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9 5l7 7-7 7" />
+  </Svg>
+);
+
+export const HeartIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 20.25S3.75 15.5 3.75 9.75A4.5 4.5 0 0 1 12 7.2a4.5 4.5 0 0 1 8.25 2.55c0 5.75-8.25 10.5-8.25 10.5z" />
+  </Svg>
+);
+
+export const MoreIcon = (p: IconProps) => (
+  <Svg {...p} strokeWidth={3}>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" />
+  </Svg>
+);
+
+export const RepeatIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 11a6 6 0 0 1 6-6h9m-3-3 3 3-3 3M20 13a6 6 0 0 1-6 6H5m3 3-3-3 3-3" />
   </Svg>
 );

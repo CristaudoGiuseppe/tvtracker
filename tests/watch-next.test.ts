@@ -7,6 +7,7 @@ import {
   getWatchNextList,
   getUpcoming,
   getLibraryGrouped,
+  isWatchingAnything,
   libraryGroupFor,
   splitWatchNext,
 } from '../src/lib/watch-next';
@@ -148,7 +149,7 @@ describe('watch-next', () => {
 
       const list = getWatchNextList();
       const item = list.find(r => r.show.tmdbId === 16)!;
-      expect(item.progress).toEqual({ airedCount: 2, watchedCount: 1 });
+      expect(item.progress).toEqual({ airedCount: 2, watchedCount: 1, seasons: [{ seasonNumber: 1, cells: 'smu' }] });
     });
 
     it('exposes zero-watched progress for a never-started show', () => {
@@ -158,7 +159,24 @@ describe('watch-next', () => {
 
       const list = getWatchNextList();
       const item = list.find(r => r.show.tmdbId === 17)!;
-      expect(item.progress).toEqual({ airedCount: 1, watchedCount: 0 });
+      expect(item.progress).toEqual({ airedCount: 1, watchedCount: 0, seasons: [{ seasonNumber: 1, cells: 'm' }] });
+    });
+  });
+
+  describe('isWatchingAnything', () => {
+    it('is true for a caught-up show, false for other statuses, archived shows and an empty library', () => {
+      expect(isWatchingAnything()).toBe(false);
+      insertShow(1);
+      insertLib(1, 'for_later');
+      insertShow(2);
+      insertLib(2, 'watching', 1);
+      expect(isWatchingAnything()).toBe(false);
+      insertShow(3);
+      insertEpisode(301, 3, 1, 1, YESTERDAY);
+      insertLib(3, 'watching');
+      insertWatch(301, 3, '2024-01-01 00:00:00');
+      expect(getWatchNextList()).toEqual([]);
+      expect(isWatchingAnything()).toBe(true);
     });
   });
 

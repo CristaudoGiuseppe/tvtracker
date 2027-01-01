@@ -36,9 +36,11 @@ p.chromium.launch(channel="chrome", headless=True)
 
 Gotchas:
 - `wait_until="networkidle"` never settles in dev mode (HMR websocket) — use
-  `domcontentloaded` + wait for a concrete locator (e.g. heading "Guarda ora").
-- UI is Italian: check-in buttons are `Segna S.. · E.. come visto`, home heading
-  "Guarda ora", empty state "Nessun episodio in coda".
+  `domcontentloaded` + wait for a concrete locator (the page's `h1`).
+- The dev error overlay intercepts clicks: hide it with `nextjs-portal{display:none!important}`.
+- In dev, any compile error anywhere makes every `/api` request return 500.
+- UI is Italian: the home button is `Segna come visto`, row rings are `Segna <serie> S.. E.. come visto`,
+  undo is `Annulla` in the toast, empty state "Nessun episodio da vedere".
 - Check-ins write `watches` rows — verify the real DB stayed unchanged with
   `sqlite3 'file:data/tvtracker.db?mode=ro' 'select count(*) from watches'`.
 

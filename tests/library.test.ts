@@ -19,6 +19,8 @@ import {
   removeShow,
   checkInEpisode,
   uncheckEpisode,
+  uncheckMovie,
+  unrate,
   markSeasonWatched,
   markShowWatched,
   addMovie,
@@ -376,9 +378,35 @@ describe('library', () => {
       const watchRows = db.select().from(watches).where(eq(watches.movieId, 6001)).all();
       expect(watchRows.map(w => w.rewatchIndex).sort()).toEqual([0, 1]);
     });
+
+    it('uncheckMovie on a rewatched movie removes only the last viewing and keeps it watched', async () => {
+      await addMovie(6001, 'watched', '2022-01-01 12:00:00');
+      checkInMovie(6001);
+      uncheckMovie(6001);
+      const db = getDb();
+      const rows = db.select().from(watches).where(eq(watches.movieId, 6001)).all();
+      expect(rows.map(w => w.watchedAt)).toEqual(['2022-01-01 12:00:00']);
+      expect(db.select().from(libraryMovies).where(eq(libraryMovies.movieId, 6001)).get()?.state).toBe('watched');
+    });
+
+    it('uncheckMovie on the only viewing puts the movie back on the watchlist', async () => {
+      await addMovie(6001, 'watched');
+      uncheckMovie(6001);
+      const db = getDb();
+      expect(db.select().from(watches).where(eq(watches.movieId, 6001)).all()).toHaveLength(0);
+      expect(db.select().from(libraryMovies).where(eq(libraryMovies.movieId, 6001)).get()?.state).toBe('watchlist');
+    });
   });
 
   describe('rate', () => {
+    it('unrate removes only that rating and is a no-op when absent', () => {
+      rate('show', SHOW_ID, 7);
+      rate('movie', SHOW_ID, 5);
+      unrate('show', SHOW_ID);
+      expect(() => unrate('show', SHOW_ID)).not.toThrow();
+      expect(getDb().select().from(ratings).all().map(r => r.kind)).toEqual(['movie']);
+    });
+
     it('upserts a rating instead of duplicating rows', () => {
       rate('show', SHOW_ID, 7);
       rate('show', SHOW_ID, 9);

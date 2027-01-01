@@ -1,20 +1,22 @@
+import type { Metadata } from "next";
 import { getDb } from "@/db";
 import { libraryShows, libraryMovies } from "@/db/schema";
 import { trendingShows, trendingMovies } from "@/lib/tmdb";
-import { PageHeader } from "@/components/ui";
-import { CompassIcon } from "@/components/icons";
+import { Page, PageTitle } from "@/components/ui";
 import { SearchBox, ExploreCard, type ExploreResult } from "@/components/search-box";
 
+export const metadata: Metadata = { title: "Cerca" };
 export const dynamic = "force-dynamic";
 
 async function safeTrending(fn: () => Promise<ExploreResult[]>): Promise<ExploreResult[] | null> {
   try {
     return await fn();
   } catch {
-    return null; // TMDB unreachable — degrade to a quiet notice, never crash.
+    return null; // TMDB unreachable: degrade to a quiet notice, never crash.
   }
 }
 
+/** Scrolls inside itself, edge to edge; the first poster rests under the title. */
 function Rail({
   title,
   items,
@@ -26,18 +28,15 @@ function Rail({
 }) {
   if (items.length === 0) return null;
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-bold tracking-tight text-ink">{title}</h2>
-      <div className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:px-8 md:-mx-10 md:px-10 [scrollbar-width:thin]">
+    <section>
+      <h2 className="text-lg font-bold">{title}</h2>
+      <ul className="-mx-6 mt-3 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto px-6 py-1 lg:-mx-10 lg:scroll-px-10 lg:px-10">
         {items.map((r) => (
-          <ExploreCard
-            key={`${r.kind}-${r.id}`}
-            result={r}
-            inLibrary={librarySet.has(r.id)}
-            className="w-[9.5rem] shrink-0 snap-start sm:w-40"
-          />
+          <li key={r.id} className="flex w-36 shrink-0 snap-start">
+            <ExploreCard result={r} inLibrary={librarySet.has(r.id)} />
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
@@ -46,42 +45,28 @@ export default async function ExplorePage() {
   const db = getDb();
   const showIds = db.select({ id: libraryShows.showId }).from(libraryShows).all().map((r) => r.id);
   const movieIds = db.select({ id: libraryMovies.movieId }).from(libraryMovies).all().map((r) => r.id);
-  const showSet = new Set(showIds);
-  const movieSet = new Set(movieIds);
 
   const [shows, movies] = await Promise.all([
     safeTrending(trendingShows),
     safeTrending(trendingMovies),
   ]);
 
-  const tmdbDown = shows === null && movies === null;
-
-  const rails = (
-    <div className="space-y-10">
-      {tmdbDown ? (
-        <p className="rounded-xl border border-line bg-surface px-4 py-6 text-center text-sm text-muted">
-          Le tendenze di TMDB non sono raggiungibili in questo momento. La ricerca
-          funziona comunque.
-        </p>
-      ) : (
-        <>
-          <Rail title="Di tendenza — Serie" items={shows ?? []} librarySet={showSet} />
-          <Rail title="Di tendenza — Film" items={movies ?? []} librarySet={movieSet} />
-        </>
-      )}
-    </div>
-  );
-
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title="Esplora"
-        subtitle="Cerca serie e film e aggiungili alla tua libreria."
-        action={<CompassIcon className="hidden h-7 w-7 text-faint sm:block" />}
-      />
+    <Page>
+      <PageTitle title="Cerca" />
       <SearchBox libraryShowIds={showIds} libraryMovieIds={movieIds}>
-        {rails}
+        {shows === null && movies === null ? (
+          <p className="max-w-md text-muted">
+            Le serie e i film di tendenza non sono raggiungibili in questo momento. Puoi comunque
+            provare a cercare un titolo.
+          </p>
+        ) : (
+          <div className="space-y-8">
+            <Rail title="Serie di tendenza" items={shows ?? []} librarySet={new Set(showIds)} />
+            <Rail title="Film di tendenza" items={movies ?? []} librarySet={new Set(movieIds)} />
+          </div>
+        )}
       </SearchBox>
-    </div>
+    </Page>
   );
 }

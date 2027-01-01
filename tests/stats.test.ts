@@ -136,9 +136,9 @@ describe('getStats', () => {
     expect(getStats().showsFinished).toBe(2);
   });
 
-  it('topShows ranks by total minutes desc, reports per-show episode counts, and caps at 10', () => {
-    for (let i = 1; i <= 12; i++) {
-      const runtime = (13 - i) * 10; // show 1 has the highest runtime, show 12 the lowest
+  it('topShows ranks by total minutes desc, reports per-show episode counts, and caps at 40', () => {
+    for (let i = 1; i <= 42; i++) {
+      const runtime = (43 - i) * 10; // show 1 has the highest runtime, show 42 the lowest
       insertShow(i, { episodeRunTime: runtime });
       insertEpisode(i * 100, i, { runtime: null });
       insertEpisodeWatch(i * 100, i, '2024-01-01 00:00:00');
@@ -148,14 +148,14 @@ describe('getStats', () => {
     insertEpisodeWatch(1001, 1, '2024-01-02 00:00:00');
 
     const stats = getStats();
-    expect(stats.topShows).toHaveLength(10);
+    expect(stats.topShows).toHaveLength(40);
     expect(stats.topShows[0].show.tmdbId).toBe(1);
-    expect(stats.topShows[0].minutes).toBe(120 * 2); // two episodes at 120 min each
+    expect(stats.topShows[0].minutes).toBe(420 * 2); // two episodes at 420 min each
     expect(stats.topShows[0].episodes).toBe(2);
-    expect(stats.topShows[9].show.tmdbId).toBe(10);
-    // shows 11 and 12 (lowest minutes) are excluded by the top-10 cap
-    expect(stats.topShows.map(s => s.show.tmdbId)).not.toContain(11);
-    expect(stats.topShows.map(s => s.show.tmdbId)).not.toContain(12);
+    expect(stats.topShows[39].show.tmdbId).toBe(40);
+    // shows 41 and 42 (lowest minutes) are excluded by the cap
+    expect(stats.topShows.map(s => s.show.tmdbId)).not.toContain(41);
+    expect(stats.topShows.map(s => s.show.tmdbId)).not.toContain(42);
   });
 
   it('topGenres counts each watched show/movie once per genre, not once per episode', () => {
