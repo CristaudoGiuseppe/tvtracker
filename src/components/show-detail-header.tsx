@@ -8,6 +8,7 @@ import { countdownIt } from "@/lib/format";
 import { minutesLeft } from "@/lib/season-progress";
 import type { DetailEpisode, DetailSeason, LibraryGroup } from "@/lib/watch-next";
 import { AddShowIntent } from "./add-show-intent";
+import { celebrate } from "./confetti";
 import { CheckIcon, HeartIcon } from "./icons";
 import { Fact, RatingFact, useOptimisticSave } from "./rating";
 import { SeasonTabs } from "./season-tabs";
@@ -115,7 +116,9 @@ export function ShowDetail({
   }
 
   async function checkIn(episode: DetailEpisode, onUndo?: () => void) {
+    const last = missing.length === 1 && missing[0].tmdbId === episode.tmdbId;
     if (!(await record(episode, 1))) return false;
+    if (last) celebrate();
     toast(episode.watched ? `${code(episode)}, un’altra visione.` : `${code(episode)} visto.`, {
       action: {
         label: "Annulla",

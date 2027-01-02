@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
+import { Confetti } from "@/components/confetti";
 import { Nav } from "@/components/nav";
 import { Toaster } from "@/components/toast";
 
@@ -26,17 +27,22 @@ export const viewport: Viewport = {
 
 export default function RootLayout({
   children,
+  panel,
 }: Readonly<{
   children: React.ReactNode;
+  /** Statistiche or Impostazioni, sliding over the current page. */
+  panel: React.ReactNode;
 }>) {
   return (
     <html lang="it" className={archivo.variable}>
       <body>
         <Nav />
+        <Confetti />
         <Toaster />
-        <main className="min-h-svh pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0 lg:pl-48">
+        <main className="min-h-svh pb-[var(--nav-clear)] lg:pb-0 lg:pl-48">
           {children}
         </main>
+        {panel}
       </body>
     </html>
   );

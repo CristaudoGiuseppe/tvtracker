@@ -46,7 +46,7 @@ export function Toaster() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-50 flex flex-col items-center gap-2 px-4 lg:bottom-6 lg:left-48"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--nav-clear)+0.75rem)] z-50 flex flex-col items-center gap-2 px-4 lg:bottom-6 lg:left-48"
     >
       {items.map((t) => (
         <ToastRow key={t.id} item={t} onDone={remove} />

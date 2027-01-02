@@ -2,7 +2,7 @@
 
 /* ------------------------------------------------------------------ *
  * Visto design tokens. Two mood colours (bottle green, chalk) and one
- * accent. Pink means "the next thing to watch" and nothing else.
+ * accent. Pink is for the next thing to watch, and for Cerca on a phone.
  * The default colour and type scales are reset, so an off-system class
  * such as text-3xl or bg-zinc-900 produces no CSS.
  * ------------------------------------------------------------------ */
@@ -60,6 +60,7 @@
   --shadow-pop: 0 16px 48px -12px rgb(0 0 0 / 0.8);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.3, 1.5, 0.4, 1);
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   --animate-indeterminate: indeterminate 1.15s ease-in-out infinite;
   --animate-pop: pop 0.24s var(--ease-out);
@@ -100,7 +101,68 @@
   }
 }
 
+/* Statistiche and Impostazioni: up from the bottom edge, and back down */
+@keyframes panel-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes panel-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Confetti: one wrapper per axis. Both share the curve of the first 28%, so each
+   piece leaves along a straight ray of the fan; then it sways and drops back
+   past the bottom edge. The paper itself tumbles. */
+@keyframes confetti-drift {
+  0% {
+    transform: translateX(0);
+    animation-timing-function: cubic-bezier(0.12, 0.7, 0.35, 1);
+  }
+  28% {
+    transform: translateX(var(--drift));
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: translateX(calc(var(--drift) + var(--sway)));
+  }
+}
+@keyframes confetti-flight {
+  0% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.12, 0.7, 0.35, 1);
+  }
+  28% {
+    transform: translateY(var(--rise));
+    animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.7);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes confetti-tumble {
+  from {
+    transform: rotate(var(--tilt)) rotate3d(var(--axis), 0deg);
+  }
+  to {
+    transform: rotate(var(--tilt)) rotate3d(var(--axis), 360deg);
+  }
+}
+
 @layer base {
+  :root {
+    /* Gap under the floating menu, and the space it takes from the bottom edge */
+    --nav-gap: max(calc(env(safe-area-inset-bottom, 0px) - 0.5rem), 0.75rem);
+    --nav-clear: calc(var(--nav-gap) + 4rem);
+  }
+
   * {
     border-color: var(--color-line);
   }
@@ -110,6 +172,13 @@
     background-color: var(--color-canvas);
     -webkit-tap-highlight-color: transparent;
     scrollbar-color: var(--color-line) transparent;
+  }
+
+  /* The page's scroll bar would run down over the floating menu */
+  @media (width < 64rem) {
+    html {
+      scrollbar-width: none;
+    }
   }
 
   /* Overscroll and the browser chrome follow the page's own background */
@@ -183,6 +252,73 @@ html:has([data-art]) .nav-bar {
   background-color: var(--color-veil-surface);
 }
 
+/* Liquid glass, for the floating menu only. The backdrop is darkened before the
+   tint, so ink text keeps 4.5:1 even with a white poster passing underneath. */
+.glass {
+  --tint: var(--color-raised);
+  background-color: color-mix(in srgb, var(--tint) 60%, transparent);
+  backdrop-filter: blur(14px) saturate(1.8) brightness(0.45);
+}
+html:has([data-art]) .glass {
+  --tint: #262c29;
+}
+/* Light caught by the rim: bright top left, a fainter answer bottom right */
+.rim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 0.5),
+    rgb(255 255 255 / 0.1) 35%,
+    rgb(255 255 255 / 0.08) 65%,
+    rgb(255 255 255 / 0.32)
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* The lens between two tabs: clearer and brighter than the bar it slides over */
+.lens {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--color-raised) 88%, white) 72%, transparent);
+  backdrop-filter: blur(5px) saturate(1.6);
+}
+html:has([data-art]) .lens {
+  background-color: rgb(58 66 62 / 0.72);
+}
+
+.panel {
+  animation: panel-in 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.panel::backdrop {
+  animation-duration: 0.3s;
+}
+.panel[data-closing] {
+  animation: panel-out 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.panel[data-closing]::backdrop {
+  animation: fade-out 0.26s linear forwards;
+}
+
+.confetti {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  animation: confetti-drift var(--time) var(--wait) both;
+}
+.confetti > span {
+  display: block;
+  animation: confetti-flight var(--time) var(--wait) both;
+}
+.confetti > span > span {
+  display: block;
+  animation: confetti-tumble var(--spin) linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -191,5 +327,8 @@ html:has([data-art]) .nav-bar {
     animation-iteration-count: 1 !important;
     transition-property: opacity, color, background-color !important;
     scroll-behavior: auto !important;
+  }
+  .panel[data-closing] {
+    animation-name: fade-out !important;
   }
 }

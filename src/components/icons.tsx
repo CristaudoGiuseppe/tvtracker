@@ -103,9 +103,9 @@ export const DiceIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const ArrowLeftIcon = (p: IconProps) => (
+export const CloseIcon = (p: IconProps) => (
   <Svg {...p}>
-    <path d="M19 12H5M11 6l-6 6 6 6" />
+    <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
   </Svg>
 );
 

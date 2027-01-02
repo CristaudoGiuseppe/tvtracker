@@ -1,3 +1,24 @@
+# Coriandoli, menu flottante, pannelli dal basso 2027-01-02
+
+Nessun commit prima dell'ok di Giuseppe sull'animazione.
+
+## Piano
+- [x] Coriandoli CSS dal basso quando un check-in porta una serie in pari (Guarda, Serie, pagina serie)
+- [x] Menu flottante in vetro, stile iOS 27 (capsula unica, Cerca dentro la barra), regole "glass" della pagina Notion
+- [x] Barra di scorrimento della pagina non più sopra il menu
+- [x] Barretta rosa tolta dall'elenco Serie
+- [x] Statistiche e Impostazioni come pannello dal basso con X in alto a destra; testi segnati rimossi
+- [x] Suite, typecheck, build, prova in WebKit e Chrome su copia del DB
+- [x] Secondo giro: coriandoli a ventaglio dal centro in basso, Cerca staccata e rosa, lente di vetro tra le schede
+- [x] Ok di Giuseppe sulle animazioni, poi commit
+- [ ] Prova su iPhone vero: sfocatura del vetro e barra di scorrimento
+
+## Review
+- 222 test, typecheck e build ok. Provato in WebKit e Chrome (393, 320 e 1280 px) su una copia del DB; checksum dei DB reali invariati.
+- Coriandoli solo per il singolo check-in che porta in pari, non per "segna tutta la serie". Con "riduci movimento" resta solo il messaggio.
+- Contrasto del menu con bianco pieno sotto: 6,9:1 barra, 5:1 scheda attiva; icona di Cerca 7,3:1.
+- WebKit headless non disegna `backdrop-filter`: la sfocatura è verificata solo in Chrome.
+
 # Redesign "Il prossimo episodio" 2026-12-31
 
 Spec: `docs/superpowers/specs/2026-12-31-visto-redesign-design.md`. Piano: `docs/superpowers/plans/2026-12-31-visto-redesign.md`.

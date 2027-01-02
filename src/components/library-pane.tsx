@@ -6,6 +6,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { celebrate } from "./confetti";
 import { CheckIcon, ChevronDownIcon, HeartIcon } from "./icons";
 import { Chips, chipClass, useLiveRows } from "./library-shared";
 import { SeasonStrip } from "./season-strip";
@@ -200,7 +201,7 @@ export function LibraryPane({
               <Link href="/explore" className={buttonClass("primary")}>
                 Cerca una serie
               </Link>
-              <Link href="/settings" className={buttonClass("secondary")}>
+              <Link href="/settings" scroll={false} aria-haspopup="dialog" className={buttonClass("secondary")}>
                 Importa da TV Time
               </Link>
             </div>
@@ -435,6 +436,7 @@ function Row({
         }),
       );
       onChange({ ...show, next, seasons: progress.seasons });
+      if (!next) celebrate();
       toast(next ? `${show.name}, ${code(episode)} visto.` : `${show.name}: ora sei in pari.`, {
         action: { label: "Annulla", onClick: () => undo(episode) },
       });

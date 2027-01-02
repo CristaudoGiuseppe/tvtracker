@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArtPage } from "./art";
+import { celebrate } from "./confetti";
 import { ChartIcon, CheckIcon, ChevronRightIcon, DiceIcon, SlidersIcon } from "./icons";
 import { SeasonStrip } from "./season-strip";
 import { dismissUndo, toast } from "./toast";
@@ -83,6 +84,7 @@ export function WatchNextHome({
         }),
       );
       put(item, data.next && { ...item, next: data.next, seasons: data.progress.seasons });
+      if (!data.next) celebrate();
       toast(data.next ? `${item.name}, ${code(item.next)} visto.` : `${item.name}: ora sei in pari.`, {
         action: { label: "Annulla", onClick: () => undo(item) },
       });
@@ -170,7 +172,7 @@ export function WatchNextHome({
             />
             <p className="mt-1 line-clamp-2">{hero.next.name || `Episodio ${hero.next.episodeNumber}`}</p>
           </div>
-          <SeasonStrip seasons={hero.seasons} className="mt-2" />
+          <SeasonStrip seasons={hero.seasons} markNext className="mt-2" />
           <p className="mt-1 text-sm text-muted">
             {[runtime, left === 1 ? "è l’ultimo che ti manca" : `ne mancano ${left}`].filter(Boolean).join(", ")}
           </p>
@@ -237,7 +239,7 @@ function Group({ title, items, href }: { title: string; items: QueueItem[]; href
   );
 }
 
-/** Phones reach the two quiet pages from here; the desktop rail already lists them. */
+/** Phones open the two quiet panels from here; the desktop rail already lists them. */
 function More() {
   return (
     <section className="mt-8 lg:hidden">
@@ -246,7 +248,7 @@ function More() {
         { href: "/stats", label: "Statistiche", icon: ChartIcon },
         { href: "/settings", label: "Impostazioni", icon: SlidersIcon },
       ].map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href} className="flex min-h-14 items-center gap-3 rounded-md">
+        <Link key={href} href={href} scroll={false} aria-haspopup="dialog" className="flex min-h-14 items-center gap-3 rounded-md">
           <Icon className="size-6" />
           <span className="flex-1 font-bold">{label}</span>
           <ChevronRightIcon className="size-5 shrink-0 text-muted" />

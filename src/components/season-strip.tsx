@@ -1,5 +1,6 @@
 // The box set in one line: each season is a box as wide as its episode count.
-// Solid = seen, hollow = missing, baseline = not aired, pink = next episode.
+// Solid = seen, hollow = missing, baseline = not aired. `markNext` adds the pink
+// mark on the next episode: for the one show a screen is about, not for lists.
 // Pure CSS layout: seasons ask for 5px per episode and shrink together, so
 // lengths stay comparable until a show is too long to fit.
 import { firstMissing, type SeasonCells } from "@/lib/season-progress";
@@ -38,9 +39,17 @@ export function SeasonFill({ cells, rounded }: { cells: string; rounded?: string
   ));
 }
 
-export function SeasonStrip({ seasons, className }: { seasons: SeasonCells[]; className?: string }) {
+export function SeasonStrip({
+  seasons,
+  markNext = false,
+  className,
+}: {
+  seasons: SeasonCells[];
+  markNext?: boolean;
+  className?: string;
+}) {
   if (seasons.length === 0) return null;
-  const next = firstMissing(seasons);
+  const next = markNext ? firstMissing(seasons) : null;
   return (
     <span aria-hidden="true" className={cn("flex h-[18px] items-center gap-[2px]", className)}>
       {seasons.map((s) => (

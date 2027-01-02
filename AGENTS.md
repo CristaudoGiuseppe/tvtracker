@@ -33,15 +33,19 @@ Secrets live in `.env` (git-ignored): `TMDB_API_KEY`, `TMDB_READ_TOKEN`, optiona
 | `src/lib/importer/` | `parse.ts` (CSV/ZIP → ParsedExport, warnings never throw) → `match.ts` (settings overrides first, then TVDB→TMDB `/find`; movies by name+year) → `run.ts` (pure `dryRun`, idempotent `runImport`; unmatched/mismatched items are REPORTED, never silently dropped — this is the project's paramount invariant). |
 | `src/app/api/**` | Thin handlers: validation + delegation only, zero business logic. Errors: validation → 400, `TmdbError` → 502, else 500 `{error}`. Next 15: `params` is a Promise — await it. |
 | `src/components/ui.tsx` | Design-system primitives (Page, Button, CheckRing, Poster, BigFact, status glyphs…). Dark-only theme, tokens in `globals.css` via Tailwind 4 `@theme`; the default colour, type and radius scales are reset, so an off-system class like `text-3xl` silently produces no CSS. Not a client module: server pages call `cn` and `buttonClass`, so anything stateful gets its own file. UI copy is Italian; code/comments English. |
-| `src/components/season-strip.tsx` | The "box set" progress mark. Fed by `SeasonCells` (`s` seen, `m` missing, `u` unaired, one char per episode) from `lib/season-progress.ts`. Replaces progress bars and percentages everywhere. |
+| `src/components/season-strip.tsx` | The "box set" progress mark. Fed by `SeasonCells` (`s` seen, `m` missing, `u` unaired, one char per episode) from `lib/season-progress.ts`. Replaces progress bars and percentages everywhere. `markNext` adds the pink mark: only for the one show a screen is about (Guarda), never in lists. |
 | `src/components/art.tsx` | `ArtPage`, the artwork-lit page used by Guarda, show and film. Only place that blurs images. Text sits on the veil, never on the sharp picture. |
 | `src/components/sheet.tsx` | Every menu, filter and confirmation, on native `<dialog>`. Bulk or destructive actions go through `ConfirmSheet`. |
+| `src/components/panel.tsx` | Statistiche and Impostazioni: a tall sheet with its own address, over the current page. `app/@panel/(.)x` serves in-app links, `app/x` the same panel over Guarda when opened from its address. Link to them with `scroll={false}`. |
+| `src/components/confetti.tsx` | `celebrate()`, called when a single check-in leaves nothing aired to see. Not for bulk marking. JS picks random numbers, CSS does the motion. |
+| `src/components/tab-lens.tsx`, `src/lib/lens-motion.ts` | The selected tab of the phone menu. `lensMotion()` solves the spring ahead as frames; the component plays them as transform and opacity only, so the move stays smooth while the next page renders. |
+| `.glass` in `globals.css` | The phone's floating menu, and nothing else. Anything fixed to the bottom must clear `--nav-clear`. |
 
 ## Domain semantics that bite
 
 - `watches` table: unique on `(kind, episodeId, movieId, rewatchIndex)`; a rewatch = new row with incremented `rewatchIndex`. Import idempotency keys on `(kind, episodeId, watchedAt)`.
 - `library_shows.status` stored values: `watching | finished | stopped | for_later`. The DISPLAY splits `watching` into `to_start` and `up_to_date` (computed) — mapping lives in the screens, not the DB.
-- The accent colour means "next to watch": the main check-in button and the next-episode mark, nothing else. Seen is chalk (`ink`).
+- The accent colour means "next to watch": the main check-in button and the next-episode mark, plus the phone's Cerca button and the confetti for catching up. Nothing else. Seen is chalk (`ink`).
 - Guarda's order is frozen for the visit: a check-in advances a show in place so rows never move under the thumb.
 - Marking the whole show also sets it to `finished` (`markShowWatched`); the UI must say so before doing it.
 - Favorite toggle API: send `{favorite: true}` to toggle; `favorite: false` is a no-op by design.
