@@ -132,3 +132,10 @@ export const RepeatIcon = (p: IconProps) => (
     <path d="M4 11a6 6 0 0 1 6-6h9m-3-3 3 3-3 3M20 13a6 6 0 0 1-6 6H5m3 3-3-3 3-3" />
   </Svg>
 );
+
+export const ProfileIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8.5" r="3.75" />
+    <path d="M4.75 19.5c.9-3.3 3.7-5 7.25-5s6.35 1.7 7.25 5" />
+  </Svg>
+);

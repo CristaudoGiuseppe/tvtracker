@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { TabLens } from "./tab-lens";
+import { TabLens, tabFill } from "./tab-lens";
 import { cn } from "./ui";
 import { CalendarIcon, ChartIcon, FilmIcon, PlayIcon, SearchIcon, SlidersIcon, TvIcon } from "./icons";
 
 const TABS = [
   { href: "/", label: "Guarda", icon: PlayIcon, match: ["/"] },
-  { href: "/upcoming", label: "Uscite", icon: CalendarIcon, match: ["/upcoming"] },
+  { href: "/upcoming", label: "Prossimamente", icon: CalendarIcon, match: ["/upcoming"] },
   { href: "/shows", label: "Serie", icon: TvIcon, match: ["/shows", "/show/"] },
   { href: "/movies", label: "Film", icon: FilmIcon, match: ["/movies", "/movie/"] },
   { href: "/explore", label: "Cerca", icon: SearchIcon, match: ["/explore"] },
@@ -18,9 +18,9 @@ const TABS = [
 const BAR = TABS.slice(0, -1);
 const SEARCH = TABS[BAR.length];
 
-// Panels over the current page. Reachable from the end of Guarda on a phone,
-// always visible in the desktop rail.
-const PANELS = [
+// Panels over the current page. In the profile menu on a phone, always visible in
+// the desktop rail.
+export const PANELS = [
   { href: "/stats", label: "Statistiche", icon: ChartIcon },
   { href: "/settings", label: "Impostazioni", icon: SlidersIcon },
 ];
@@ -47,15 +47,23 @@ function TabFace({ tab, active }: { tab: (typeof TABS)[number]; active: boolean 
   return (
     <>
       <tab.icon className="size-6" strokeWidth={active ? 2.25 : 1.5} />
-      {tab.label}
+      {/* The hidden bold copy keeps the tab as wide when it is selected */}
+      <span
+        data-label={tab.label}
+        className="after:invisible after:block after:h-0 after:overflow-hidden after:font-bold after:content-[attr(data-label)]"
+      >
+        {tab.label}
+      </span>
     </>
   );
 }
 
-const TAB = "flex h-full flex-1 flex-col items-center justify-center rounded-full text-nav";
+// Each tab is as wide as its label needs, plus an equal share of what is left
+const TAB = "snug flex h-full min-w-11 flex-auto flex-col items-center justify-center rounded-full text-nav";
 
 export function Nav() {
   const [activeIndex, setTapped] = usePage();
+  const row = useRef<HTMLUListElement>(null);
 
   return (
     <>
@@ -66,9 +74,9 @@ export function Nav() {
         <div className="relative flex-1 p-1">
           <div className="glass rim absolute inset-0 rounded-full" />
           <div className="relative h-full">
-            <ul className="flex h-full">
+            <ul ref={row} className="flex h-full">
               {BAR.map((tab, i) => (
-                <li key={tab.href} className="flex flex-1">
+                <li key={tab.href} className={cn("flex flex-auto", tabFill(i === activeIndex))}>
                   <Link
                     href={tab.href}
                     aria-current={i === activeIndex ? "page" : undefined}
@@ -80,10 +88,13 @@ export function Nav() {
                 </li>
               ))}
             </ul>
-            <TabLens index={activeIndex < BAR.length ? activeIndex : -1} count={BAR.length}>
+            <TabLens row={row} index={activeIndex < BAR.length ? activeIndex : -1}>
               {BAR.map((tab) => (
-                <span key={tab.href} className={cn(TAB, "font-bold")}>
-                  <TabFace tab={tab} active />
+                // Nested like the real one, so both rows share out the width alike
+                <span key={tab.href} className="flex flex-auto">
+                  <span className={cn(TAB, "font-bold")}>
+                    <TabFace tab={tab} active />
+                  </span>
                 </span>
               ))}
             </TabLens>
@@ -94,9 +105,11 @@ export function Nav() {
           aria-label={SEARCH.label}
           aria-current={activeIndex === BAR.length ? "page" : undefined}
           onNavigate={() => setTapped(BAR.length)}
-          className="rim relative grid size-16 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-transform duration-300 ease-spring active:scale-110 aria-[current]:outline-2 aria-[current]:-outline-offset-6 aria-[current]:outline-accent-ink"
+          className="glass rim relative size-16 shrink-0 rounded-full p-1 transition-transform duration-300 ease-spring active:scale-110"
         >
-          <SEARCH.icon className="size-7" strokeWidth={2.25} />
+          <span className={cn("grid h-full place-items-center", tabFill(activeIndex === BAR.length))}>
+            <SEARCH.icon className="size-6" strokeWidth={activeIndex === BAR.length ? 2.25 : 1.5} />
+          </span>
         </Link>
       </nav>
 

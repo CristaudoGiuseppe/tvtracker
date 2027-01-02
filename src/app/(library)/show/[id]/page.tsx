@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getShowDetail, libraryGroupFor, type DetailSeason, type LibraryGroup } from "@/lib/watch-next";
+import { DEFAULT_EPISODE_RUNTIME, getShowDetail, libraryGroupFor, type DetailSeason, type LibraryGroup } from "@/lib/watch-next";
 import { getShowFull, TmdbError } from "@/lib/tmdb";
 import { ArtPage } from "@/components/art";
 import { Overview, ProvidersRow } from "@/components/providers-row";
@@ -11,9 +11,6 @@ import type { StoredStatus } from "@/components/status-menu";
 import { Page } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
-
-// Same rule as lib/stats: episode, then show, then 40 minutes.
-const DEFAULT_EPISODE_RUNTIME = 40;
 
 function parseGenres(json: string | null): string[] {
   if (!json) return [];

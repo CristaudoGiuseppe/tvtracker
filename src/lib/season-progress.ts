@@ -52,17 +52,6 @@ export function seasonCells(
   return out;
 }
 
-/** Where the next episode sits: the first aired, unseen one. Null when nothing is missing. */
-export function firstMissing(
-  seasons: readonly SeasonCells[],
-): { seasonNumber: number; index: number } | null {
-  for (const s of seasons) {
-    const index = s.cells.indexOf("m");
-    if (index >= 0) return { seasonNumber: s.seasonNumber, index };
-  }
-  return null;
-}
-
 /** Minutes needed to catch up: aired, unseen, regular episodes. `fallback` covers unknown runtimes. */
 export function minutesLeft(
   episodes: readonly (SeasonEpisodeProgress & { seasonNumber: number; runtime: number | null })[],
@@ -73,6 +62,9 @@ export function minutesLeft(
     .filter((e) => e.seasonNumber !== 0 && !e.watched && e.airDate !== null && e.airDate <= today)
     .reduce((sum, e) => sum + (e.runtime ?? fallback), 0);
 }
+
+/** How much of one season has been seen, as a CSS width. */
+export const seenShare = (cells: string) => `${((cells.split("s").length - 1) / cells.length) * 100}%`;
 
 /** Episodes in one state across the show: "s" seen, "m" aired and missing, "u" unaired. */
 export function countCells(seasons: SeasonCells[], cell: 's' | 'm' | 'u'): number {

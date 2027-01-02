@@ -1,4 +1,4 @@
-import { getWatchNextList, isWatchingAnything, splitWatchNext, type WatchNextItem as WatchNextRow } from "@/lib/watch-next";
+import { getHomeQueue, isWatchingAnything, type WatchNextItem as WatchNextRow } from "@/lib/watch-next";
 import { WatchNextHome, type QueueItem } from "@/components/watch-next-home";
 
 export const dynamic = "force-dynamic";
@@ -18,19 +18,17 @@ function toQueueItem({ show, next, progress }: WatchNextRow): QueueItem {
       runtime: next.runtime,
     },
     seasons: progress.seasons,
+    minutesLeft: progress.minutesLeft,
   };
 }
 
 export default function WatchPage() {
-  const { watchNow, watchLater } = splitWatchNext(getWatchNextList());
-  // The queue lists never-watched shows last, so the two groups come from one flag.
-  const later = watchLater.map((i) => ({ item: toQueueItem(i), started: i.lastWatchedAt !== null }));
-
+  const { now, other, unstarted } = getHomeQueue();
   return (
     <WatchNextHome
-      now={watchNow.map(toQueueItem)}
-      paused={later.filter((l) => l.started).map((l) => l.item)}
-      unstarted={later.filter((l) => !l.started).map((l) => l.item)}
+      now={now.map(toQueueItem)}
+      other={other.map(toQueueItem)}
+      unstarted={unstarted.map(toQueueItem)}
       watchingAnything={isWatchingAnything()}
     />
   );

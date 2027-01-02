@@ -32,12 +32,13 @@ export function PageTitle({ title, action }: { title: string; action?: ReactNode
 
 /* --------------------------------- Button -------------------------------- */
 
-type ButtonVariant = "accent" | "primary" | "secondary" | "ghost" | "danger";
+type ButtonVariant = "accent" | "primary" | "soft" | "secondary" | "ghost" | "danger";
 
 // `accent` is reserved for the check-in: at most one per screen.
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   accent: "bg-accent font-bold text-accent-ink active:bg-accent-press",
   primary: "bg-ink font-bold text-canvas",
+  soft: "bg-ink/14 font-bold text-ink hover:bg-ink/20",
   secondary: "border border-edge text-ink hover:bg-ink/10",
   ghost: "text-muted hover:text-ink",
   danger: "border border-danger font-bold text-danger hover:bg-danger/10",

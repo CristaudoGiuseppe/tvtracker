@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { countCells, seasonProgress, seasonCells, minutesLeft, firstMissing } from '../src/lib/season-progress';
+import { countCells, seasonProgress, seasonCells, minutesLeft } from '../src/lib/season-progress';
 
 const TODAY = '2026-07-09';
 
@@ -69,18 +69,6 @@ describe('seasonCells', () => {
 
   it('is empty when there are only specials', () => {
     expect(seasonCells([ep(0, 1, '2026-01-01')], TODAY)).toEqual([]);
-  });
-});
-
-describe('firstMissing', () => {
-  it('finds the skipped episode before later gaps', () => {
-    expect(firstMissing([{ seasonNumber: 1, cells: 'ss' }, { seasonNumber: 3, cells: 'sms' }, { seasonNumber: 4, cells: 'mm' }]))
-      .toEqual({ seasonNumber: 3, index: 1 });
-  });
-
-  it('is null when nothing aired is missing', () => {
-    expect(firstMissing([{ seasonNumber: 1, cells: 'ssu' }])).toBeNull();
-    expect(firstMissing([])).toBeNull();
   });
 });
 

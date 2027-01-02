@@ -5,7 +5,7 @@ import { groupUpcoming, type UpcomingGroup, type UpcomingRow } from "@/lib/upcom
 import { countdownIt, daysUntil, formatDayHeaderIt } from "@/lib/format";
 import { EmptyState, Page, PageTitle, Thumb } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Uscite" };
+export const metadata: Metadata = { title: "Prossimamente" };
 export const dynamic = "force-dynamic";
 
 const MONTH_SHORT = new Intl.DateTimeFormat("it-IT", { month: "short", timeZone: "UTC" });
@@ -69,7 +69,7 @@ export default function UpcomingPage() {
 
   return (
     <Page>
-      <PageTitle title="Uscite" />
+      <PageTitle title="Prossimamente" />
       {months.length === 0 ? (
         <EmptyState
           title="Nessuna uscita in programma"

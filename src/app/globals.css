@@ -2,7 +2,7 @@
 
 /* ------------------------------------------------------------------ *
  * Visto design tokens. Two mood colours (bottle green, chalk) and one
- * accent. Pink is for the next thing to watch, and for Cerca on a phone.
+ * accent. Pink is for the button that marks the next episode, and nothing else.
  * The default colour and type scales are reset, so an off-system class
  * such as text-3xl or bg-zinc-900 produces no CSS.
  * ------------------------------------------------------------------ */
@@ -252,8 +252,8 @@ html:has([data-art]) .nav-bar {
   background-color: var(--color-veil-surface);
 }
 
-/* Liquid glass, for the floating menu only. The backdrop is darkened before the
-   tint, so ink text keeps 4.5:1 even with a white poster passing underneath. */
+/* Liquid glass, for what floats: the menu, Cerca, the profile menu. The backdrop
+   is darkened before the tint, so ink text keeps 4.5:1 even with a white poster passing underneath. */
 .glass {
   --tint: var(--color-raised);
   background-color: color-mix(in srgb, var(--tint) 60%, transparent);
@@ -289,6 +289,34 @@ html:has([data-art]) .glass {
 }
 html:has([data-art]) .lens {
   background-color: rgb(58 66 62 / 0.72);
+}
+
+/* Covers inside a button: gone under the words, whole right after them */
+.covers {
+  mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.1) 3rem, #000 5.5rem);
+}
+
+/* The profile menu grows out of its button, and shrinks back into it. The layer
+   around it stays until the menu is gone. */
+.menu-layer {
+  transition: display 0.25s allow-discrete, overlay 0.25s allow-discrete;
+}
+.menu {
+  transform-origin: calc(100% - 1.375rem) 0;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: 0.25s var(--ease-spring);
+  transition-property: opacity, transform;
+}
+.menu-layer:popover-open .menu {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .menu-layer:popover-open .menu {
+    opacity: 0;
+    transform: scale(0.6);
+  }
 }
 
 .panel {

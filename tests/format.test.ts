@@ -4,6 +4,7 @@ import {
   daysUntil,
   countdownIt,
   formatRuntime,
+  formatTimeLeft,
   formatDayHeaderIt,
 } from '../src/lib/format';
 
@@ -47,5 +48,13 @@ describe('formatRuntime', () => {
     expect(formatRuntime(60)).toBe('1 h');
     expect(formatRuntime(65)).toBe('1 h 5 min');
     expect(formatRuntime(null)).toBe('');
+  });
+});
+
+describe('formatTimeLeft', () => {
+  it('rounds more the longer it gets', () => {
+    expect([47, 140, 282, 1439, 2879, 2880, 21600].map(formatTimeLeft)).toEqual([
+      '47 min', '2 h 20 min', '5 h', '24 h', '48 h', '2 giorni', '15 giorni',
+    ]);
   });
 });

@@ -1,13 +1,12 @@
 "use client";
 
-// The box set, large: each box is a season, as wide as its episode count, and
+// The box set: each box is a season, as wide as its episode count, and
 // picks the episodes listed below it.
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { seasonCells, seasonProgress } from "@/lib/season-progress";
+import { seasonCells, seasonProgress, seenShare } from "@/lib/season-progress";
 import type { DetailEpisode, DetailSeason } from "@/lib/watch-next";
 import { EpisodeRow } from "./episode-row";
 import { MoreIcon } from "./icons";
-import { SeasonFill, runsOf } from "./season-strip";
 import { ConfirmSheet, Sheet } from "./sheet";
 import { Button, IconButton, cn } from "./ui";
 
@@ -40,7 +39,6 @@ export function SeasonTabs({
   seasons,
   selected,
   onSelect,
-  next,
   missingCount,
   today,
   actions,
@@ -48,8 +46,6 @@ export function SeasonTabs({
   seasons: DetailSeason[];
   selected: number;
   onSelect: (seasonNumber: number) => void;
-  /** The next episode, marked in pink. Null when nothing is missing. */
-  next: DetailEpisode | null;
   /** Aired regular episodes still to see, in the whole show. */
   missingCount: number;
   today: string;
@@ -85,7 +81,6 @@ export function SeasonTabs({
             label={s.seasonNumber === 0 ? "Speciali" : String(s.seasonNumber)}
             name={`${seasonName(s.seasonNumber)}, ${seasonSummary(s, today, actions !== null)}`}
             cells={cellsOf(s, today)}
-            nextIndex={next?.seasonNumber === s.seasonNumber ? s.episodes.indexOf(next) : -1}
             selected={s === season}
             panelId={panelId}
             onSelect={() => onSelect(s.seasonNumber)}
@@ -111,7 +106,6 @@ function SeasonBox({
   label,
   name,
   cells,
-  nextIndex,
   selected,
   panelId,
   onSelect,
@@ -121,25 +115,14 @@ function SeasonBox({
   label: string;
   name: string;
   cells: string;
-  nextIndex: number;
   selected: boolean;
   panelId: string;
   onSelect: () => void;
   onKeyDown: (e: KeyboardEvent) => void;
 }) {
-  const n = cells.length;
-  const pct = (episodes: number) => `${(episodes / n) * 100}%`;
   // The number is drawn twice: ink everywhere, canvas only where the box is filled
-  const seenOnly = runsOf(cells)
-    .map((r) => `${r.kind === "s" ? "#000" : "transparent"} ${pct(r.start)} ${pct(r.start + r.length)}`)
-    .join(", ");
-  // The number sits in the corner, or just after the pink mark when that is in the way
-  const nextLeft = (nextIndex / n) * Math.max(44, 2 * n);
-  const collides = nextLeft > 2 && nextLeft < 8 + label.length * 9;
-  const number = {
-    className: "pr-1 pt-1 text-sm font-bold",
-    style: { paddingLeft: collides ? `calc(${pct(nextIndex)} + 7px)` : 7 },
-  };
+  const seen = seenShare(cells);
+  const number = "px-[7px] pt-1 text-sm font-bold";
 
   return (
     <button
@@ -153,25 +136,20 @@ function SeasonBox({
       onClick={onSelect}
       onKeyDown={onKeyDown}
       className={cn(
-        "relative h-11 min-w-fit overflow-hidden rounded-sm bg-ink/10 text-left [--episode:2px] @2xl:[--episode:3px]",
+        "relative h-11 min-w-fit overflow-hidden rounded-sm text-left [--episode:2px] @2xl:[--episode:3px]",
         selected && "outline-2 outline-offset-2 outline-ink",
       )}
-      style={{ width: `clamp(44px, calc(var(--episode) * ${n}), 100%)` }}
+      style={{ width: `clamp(44px, calc(var(--episode) * ${cells.length}), 100%)` }}
     >
-      <SeasonFill cells={cells} />
-      {nextIndex >= 0 && (
-        <span
-          className="absolute inset-y-0 w-1 bg-accent"
-          style={{ left: pct(nextIndex) }}
-        />
-      )}
-      <span className={cn("relative block h-full", number.className)} style={number.style}>
+      <span className="absolute inset-0 bg-ink/20" />
+      <span className="absolute inset-y-0 left-0 bg-ink" style={{ width: seen }} />
+      <span className={cn("relative block h-full", number)}>
         {label}
       </span>
       <span
         aria-hidden="true"
-        className={cn("absolute inset-0 text-canvas", number.className)}
-        style={{ ...number.style, maskImage: `linear-gradient(90deg, ${seenOnly})` }}
+        className={cn("absolute inset-0 text-canvas", number)}
+        style={{ maskImage: `linear-gradient(90deg, #000 ${seen}, transparent ${seen})` }}
       >
         {label}
       </span>

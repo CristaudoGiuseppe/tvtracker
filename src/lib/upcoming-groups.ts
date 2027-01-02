@@ -1,4 +1,4 @@
-// Folds the flat list of upcoming episodes into what the Uscite screen prints:
+// Folds the flat list of upcoming episodes into what the Prossimamente screen prints:
 // one row per run of consecutive episodes, grouped by day. Pure.
 import type { getUpcoming } from './watch-next';
 

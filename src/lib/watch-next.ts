@@ -1,7 +1,7 @@
-import { eq, and } from 'drizzle-orm';
+import { and, eq, max } from 'drizzle-orm';
 import { getDb } from '../db';
 import { shows, seasons, episodes, libraryShows, watches, ratings } from '../db/schema';
-import { seasonCells, type SeasonCells } from './season-progress';
+import { minutesLeft, seasonCells, type SeasonCells } from './season-progress';
 import type { ProviderEntry, ProvidersJson } from './tmdb';
 
 export type ShowRow = typeof shows.$inferSelect;
@@ -16,7 +16,12 @@ export interface ShowProgress {
   nextEpisode: EpisodeRow | null;
   upToDate: boolean;
   seasons: SeasonCells[];
+  /** Minutes to watch every aired episode still missing. */
+  minutesLeft: number;
 }
+
+/** For episodes without a runtime in a show without one. */
+export const DEFAULT_EPISODE_RUNTIME = 40;
 
 /**
  * Single display-classification rule, shared by getLibraryGrouped and the show-detail badge:
@@ -47,15 +52,27 @@ function isAired(airDate: string | null, todayStr: string): boolean {
 }
 
 /** Progress computation shared by getShowProgress / getWatchNextList / getLibraryGrouped. Season 0 (specials) excluded. */
-function computeProgress(eps: EpisodeRow[], watchedEpisodeIds: Set<number>, todayStr: string): ShowProgress {
+function computeProgress(
+  eps: EpisodeRow[],
+  watchedEpisodeIds: Set<number>,
+  todayStr: string,
+  showRuntime: number | null | undefined,
+): ShowProgress {
   const nonSpecial = eps.filter(e => e.seasonNumber !== 0);
   const airedCount = nonSpecial.filter(e => isAired(e.airDate, todayStr)).length;
   const watchedCount = nonSpecial.filter(e => watchedEpisodeIds.has(e.tmdbId)).length;
   const sorted = [...nonSpecial].sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber);
   const nextEpisode = sorted.find(e => isAired(e.airDate, todayStr) && !watchedEpisodeIds.has(e.tmdbId)) ?? null;
   const upToDate = airedCount > 0 && watchedCount >= airedCount;
-  const cells = seasonCells(nonSpecial.map(e => ({ ...e, watched: watchedEpisodeIds.has(e.tmdbId) })), todayStr);
-  return { airedCount, watchedCount, nextEpisode, upToDate, seasons: cells };
+  const marked = nonSpecial.map(e => ({ ...e, watched: watchedEpisodeIds.has(e.tmdbId) }));
+  return {
+    airedCount,
+    watchedCount,
+    nextEpisode,
+    upToDate,
+    seasons: seasonCells(marked, todayStr),
+    minutesLeft: minutesLeft(marked, todayStr, showRuntime ?? DEFAULT_EPISODE_RUNTIME),
+  };
 }
 
 function watchedEpisodeIdsForShow(showId: number): Set<number> {
@@ -68,7 +85,8 @@ function watchedEpisodeIdsForShow(showId: number): Set<number> {
 export function getShowProgress(showId: number): ShowProgress {
   const db = getDb();
   const eps = db.select().from(episodes).where(eq(episodes.showId, showId)).all();
-  return computeProgress(eps, watchedEpisodeIdsForShow(showId), today());
+  const show = db.select().from(shows).where(eq(shows.tmdbId, showId)).get();
+  return computeProgress(eps, watchedEpisodeIdsForShow(showId), today(), show?.episodeRunTime);
 }
 
 export interface DetailEpisode {
@@ -120,7 +138,7 @@ export function getShowDetail(showId: number): ShowDetail | null {
   for (const w of watchRows) {
     if (w.episodeId !== null) watchCounts.set(w.episodeId, (watchCounts.get(w.episodeId) ?? 0) + 1);
   }
-  const progress = computeProgress(eps, new Set(watchCounts.keys()), today());
+  const progress = computeProgress(eps, new Set(watchCounts.keys()), today(), show.episodeRunTime);
 
   const seasonNames = new Map(seasonRows.map(s => [s.seasonNumber, s.name]));
   const bySeason = new Map<number, DetailEpisode[]>();
@@ -199,7 +217,7 @@ function loadLibrary(): LibraryEntry[] {
     const show = showById.get(lib.showId);
     if (!show) return [];
     const seen = watchedByShow.get(lib.showId);
-    const progress = computeProgress(episodesByShow.get(lib.showId) ?? [], seen?.ids ?? new Set(), todayStr);
+    const progress = computeProgress(episodesByShow.get(lib.showId) ?? [], seen?.ids ?? new Set(), todayStr, show.episodeRunTime);
     return [{ show, lib, progress, lastWatchedAt: seen?.last ?? null }];
   });
 }
@@ -209,7 +227,7 @@ export interface WatchNextItem {
   lib: LibraryShowRow;
   next: EpisodeRow;
   lastWatchedAt: string | null;
-  progress: Pick<ShowProgress, 'airedCount' | 'watchedCount' | 'seasons'>;
+  progress: Pick<ShowProgress, 'airedCount' | 'watchedCount' | 'seasons' | 'minutesLeft'>;
 }
 
 /** Tells "in pari con tutto" from a library with nothing being watched. */
@@ -225,9 +243,9 @@ export function isWatchingAnything(): boolean {
 /** 'watching', non-archived shows that have a next episode; ordered by last-watch recency desc, never-watched last. */
 export function getWatchNextList(): WatchNextItem[] {
   const results = loadLibrary().flatMap(({ show, lib, progress, lastWatchedAt }): WatchNextItem[] => {
-    const { nextEpisode, airedCount, watchedCount, seasons } = progress;
+    const { nextEpisode, airedCount, watchedCount, seasons, minutesLeft } = progress;
     if (lib.status !== 'watching' || lib.archived !== 0 || !nextEpisode) return [];
-    return [{ show, lib, next: nextEpisode, lastWatchedAt, progress: { airedCount, watchedCount, seasons } }];
+    return [{ show, lib, next: nextEpisode, lastWatchedAt, progress: { airedCount, watchedCount, seasons, minutesLeft } }];
   });
 
   results.sort((a, b) => {
@@ -239,20 +257,44 @@ export function getWatchNextList(): WatchNextItem[] {
   return results;
 }
 
-export interface WatchNextSplit {
-  watchNow: WatchNextItem[];
-  watchLater: WatchNextItem[];
+/** More than three are rarely followed in one evening, and a longer list never feels done. */
+const HOME_SHOWS = 3;
+/** After two weeks without an episode, a show is seldom picked up again. */
+const HOME_DAYS = 14;
+
+export interface HomeQueue {
+  /** The short list: at most three, often fewer, never padded. */
+  now: WatchNextItem[];
+  /** Started shows that did not make it. */
+  other: WatchNextItem[];
+  unstarted: WatchNextItem[];
 }
 
 /**
- * Home-page split of the watch-next list: `watchNow` is the first `limit` items that were
- * actually watched at least once (the list is already ordered by recency desc, never-watched
- * last), `watchLater` is everything else — overflow and never-started shows — in list order.
+ * What Guarda proposes: shows watched, or with a new episode out, in the last two weeks
+ * of viewing. The two weeks end at the latest check-in, not today, so a holiday does not
+ * empty the list. Every item of the watch-next list ends up in exactly one of the three.
  */
-export function splitWatchNext(items: WatchNextItem[], limit = 5): WatchNextSplit {
-  const watchNow = items.filter(i => i.lastWatchedAt !== null).slice(0, limit);
-  const nowIds = new Set(watchNow.map(i => i.show.tmdbId));
-  return { watchNow, watchLater: items.filter(i => !nowIds.has(i.show.tmdbId)) };
+export function getHomeQueue(): HomeQueue {
+  const items = getWatchNextList();
+  const unstarted = items.filter(i => i.lastWatchedAt === null);
+  const started = items.filter(i => i.lastWatchedAt !== null);
+  // Caught-up shows count too: they are not in the list, but they are viewing
+  const latest = getDb()
+    .select({ at: max(watches.watchedAt) })
+    .from(watches)
+    .where(eq(watches.kind, 'episode'))
+    .get()?.at;
+  if (!latest) return { now: [], other: [], unstarted };
+
+  const cutoff = addDaysUtc(latest.slice(0, 10), -HOME_DAYS);
+  const isNew = (i: WatchNextItem) => i.next.airDate! > i.lastWatchedAt!;
+  const active = started.filter(i => i.lastWatchedAt!.slice(0, 10) >= cutoff);
+  const back = started
+    .filter(i => !active.includes(i) && isNew(i) && i.next.airDate! >= cutoff)
+    .sort((a, b) => b.next.airDate!.localeCompare(a.next.airDate!));
+  const now = [...active.filter(isNew), ...active.filter(i => !isNew(i)), ...back].slice(0, HOME_SHOWS);
+  return { now, other: started.filter(i => !now.includes(i)), unstarted };
 }
 
 /** Future-aired episodes within [tomorrow, today+daysAhead] for non-archived library shows of ANY status. */

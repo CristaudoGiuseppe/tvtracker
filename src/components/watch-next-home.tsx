@@ -1,16 +1,18 @@
 "use client";
 
-// Guarda: one next episode, a few more shows, then the page ends.
+// Guarda: one next episode, at most two more shows, then the page ends. Nothing takes
+// the place of a show you catch up with: the list gets shorter until you are done.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArtPage } from "./art";
 import { celebrate } from "./confetti";
-import { ChartIcon, CheckIcon, ChevronRightIcon, DiceIcon, SlidersIcon } from "./icons";
-import { SeasonStrip } from "./season-strip";
+import { CheckIcon, DiceIcon } from "./icons";
+import { ProfileMenu } from "./profile-menu";
+import { ShowBar } from "./show-bar";
 import { dismissUndo, toast } from "./toast";
-import { BigFact, Button, CheckRing, EmptyState, IconButton, OVER_ART, Page, PageTitle, Thumb, buttonClass, cn } from "./ui";
-import { formatRuntime } from "@/lib/format";
+import { BigFact, Button, CheckRing, EmptyState, Page, PageTitle, Thumb, buttonClass, cn } from "./ui";
+import { formatRuntime, formatTimeLeft } from "@/lib/format";
 import { hold, send } from "@/lib/client";
 import { countCells, type SeasonCells } from "@/lib/season-progress";
 
@@ -30,10 +32,9 @@ export type QueueItem = {
   fallbackRuntime: number | null;
   next: QueueEpisode;
   seasons: SeasonCells[];
+  /** To watch every aired episode still missing. */
+  minutesLeft: number;
 };
-
-/** The next episode in the hero, plus four rows. */
-const SHOWN = 5;
 
 const code = (e: QueueEpisode) => `S${e.seasonNumber} E${e.episodeNumber}`;
 
@@ -45,32 +46,41 @@ function useSyncOnMount() {
 }
 
 export function WatchNextHome({
-  now,
-  paused,
-  unstarted,
   watchingAnything,
+  ...queue
 }: {
   now: QueueItem[];
-  paused: QueueItem[];
+  other: QueueItem[];
   unstarted: QueueItem[];
   watchingAnything: boolean;
 }) {
   useSyncOnMount();
   const router = useRouter();
 
-  // The order is fixed for the visit: a check-in advances a show in place. `null` =
-  // caught up: the show leaves, and the next one in the queue joins at the end.
-  const [items, setItems] = useState<Map<number, QueueItem | null>>(
-    () => new Map([...now, ...paused, ...unstarted].map((i) => [i.showId, i])),
-  );
-  const [order, setOrder] = useState(() => [...items.keys()]);
+  // Who is where is fixed for the visit: a check-in advances a show in place.
+  const [{ now, other, unstarted }] = useState(queue);
+  const [items, setItems] = useState(() => new Map([...now, ...other, ...unstarted].map((i) => [i.showId, i])));
+  const [caughtUp, setCaughtUp] = useState<ReadonlySet<number>>(new Set());
+  /** From Sorprendimi: it goes first, and the next one takes its place. */
+  const [pick, setPick] = useState<number | null>(null);
   const busy = useRef(new Set<number>());
 
-  const queue = order.map((id) => items.get(id)).filter((i): i is QueueItem => i != null);
-  const [hero, ...rows] = queue.slice(0, SHOWN);
+  const todo = (i: QueueItem) => !caughtUp.has(i.showId);
+  const latest = (list: QueueItem[]) => list.map((i) => items.get(i.showId)!);
+  const shown = [...(pick === null ? [] : [items.get(pick)!]), ...latest(now).filter((i) => i.showId !== pick)];
+  const hero = shown.find(todo);
+  const rows = shown.filter((i) => i !== hero);
+  const rest = (list: QueueItem[]) => latest(list).filter((i) => todo(i) && i.showId !== pick);
+  const pool = [...items.values()].filter((i) => todo(i) && i !== hero);
 
-  function put(item: QueueItem, value: QueueItem | null) {
-    setItems((cur) => new Map(cur).set(item.showId, value));
+  function put(item: QueueItem, isCaughtUp = false) {
+    setItems((cur) => new Map(cur).set(item.showId, item));
+    setCaughtUp((cur) => {
+      const next = new Set(cur);
+      if (isCaughtUp) next.add(item.showId);
+      else next.delete(item.showId);
+      return next;
+    });
   }
 
   async function checkIn(item: QueueItem) {
@@ -79,11 +89,12 @@ export function WatchNextHome({
     dismissUndo();
     try {
       const data = await hold(
-        send<{ next: QueueEpisode | null; progress: { seasons: SeasonCells[] } }>("/api/checkin", "POST", {
+        send<{ next: QueueEpisode | null; progress: { seasons: SeasonCells[]; minutesLeft: number } }>("/api/checkin", "POST", {
           episodeId: item.next.tmdbId,
         }),
       );
-      put(item, data.next && { ...item, next: data.next, seasons: data.progress.seasons });
+      if (data.next) put({ ...item, next: data.next, ...data.progress });
+      else put(item, true);
       if (!data.next) celebrate();
       toast(data.next ? `${item.name}, ${code(item.next)} visto.` : `${item.name}: ora sei in pari.`, {
         action: { label: "Annulla", onClick: () => undo(item) },
@@ -100,7 +111,7 @@ export function WatchNextHome({
     busy.current.add(item.showId);
     try {
       await send("/api/checkin", "DELETE", { episodeId: item.next.tmdbId });
-      put(item, item);
+      put(item);
       router.refresh();
     } catch {
       toast("Non sono riuscito ad annullare. Riprova.", { variant: "error" });
@@ -109,50 +120,58 @@ export function WatchNextHome({
     }
   }
 
-  /** Puts a random show from the whole queue in the hero; the old hero becomes the first row. */
   function surprise() {
-    const pool = queue.slice(1);
-    const pick = pool[Math.floor(Math.random() * pool.length)].showId;
-    setOrder((cur) => [pick, ...cur.filter((id) => id !== pick)]);
+    setPick(pool[Math.floor(Math.random() * pool.length)].showId);
     window.scrollTo(0, 0);
   }
 
+  const others = (
+    <div className="mt-6 grid gap-3 empty:hidden">
+      {pool.length > 0 && (
+        <Button variant="soft" size="lg" onClick={surprise}>
+          <DiceIcon className="size-6" />
+          Sorprendimi
+        </Button>
+      )}
+      <Group title="Riprendi una serie" state="in corso" items={rest(other)} href="/shows?status=watching" />
+      <Group title="Inizia una serie" state="mai iniziate" items={rest(unstarted)} href="/shows?status=to_start" />
+    </div>
+  );
+
   if (!hero) {
+    const message =
+      pool.length === 0
+        ? watchingAnything
+          ? { title: "Sei in pari con tutto", description: "Hai visto tutti gli episodi usciti. In Prossimamente trovi quando arrivano i nuovi." }
+          : { title: "Nessun episodio da vedere", description: "Aggiungi una serie: il prossimo episodio comparirà qui, da segnare con un tocco." }
+        : now.length + other.length > 0
+          ? { title: "Per ora è tutto", description: "Hai finito le serie di queste settimane. Se ti va ancora, qui sotto trovi le altre." }
+          : { title: "Da dove inizi?", description: "Segna il primo episodio di una serie e il prossimo comparirà qui." };
     return (
       <Page>
-        <PageTitle title="Guarda" />
+        <PageTitle title="Guarda" action={<ProfileMenu />} />
         <EmptyState
-          title={watchingAnything ? "Sei in pari con tutto" : "Nessun episodio da vedere"}
-          description={
-            watchingAnything
-              ? "Hai visto tutti gli episodi usciti. In Uscite trovi quando arrivano i prossimi."
-              : "Aggiungi una serie: il prossimo episodio comparirà qui, da segnare con un tocco."
-          }
+          {...message}
           action={
-            <Link href={watchingAnything ? "/upcoming" : "/explore"} className={buttonClass("primary")}>
-              {watchingAnything ? "Vai a Uscite" : "Cerca una serie"}
-            </Link>
+            pool.length === 0 && (
+              <Link href={watchingAnything ? "/upcoming" : "/explore"} className={buttonClass("primary")}>
+                {watchingAnything ? "Vedi cosa arriva" : "Cerca una serie"}
+              </Link>
+            )
           }
         />
-        <More />
+        {others}
       </Page>
     );
   }
 
   const left = countCells(hero.seasons, "m");
+  const toCome = countCells(hero.seasons, "u") > 0;
   const runtime = formatRuntime(hero.next.runtime ?? hero.fallbackRuntime);
 
   return (
     <ArtPage backdropPath={hero.backdropPath} posterPath={hero.posterPath}>
-      {queue.length > 1 && (
-        <IconButton
-          label="Sorprendimi"
-          onClick={surprise}
-          className={cn("absolute right-4 top-4 lg:right-10 lg:top-6", OVER_ART)}
-        >
-          <DiceIcon className="size-6" />
-        </IconButton>
-      )}
+      <ProfileMenu className="absolute! right-4 top-4" />
 
       <Page className="grid gap-y-4 pt-0! lg:grid-cols-2 lg:gap-x-16">
         <section aria-label="Prossimo episodio" className="min-w-0">
@@ -170,11 +189,20 @@ export function WatchNextHome({
                 { value: hero.next.episodeNumber, unit: "E", lead: true },
               ]}
             />
-            <p className="mt-1 line-clamp-2">{hero.next.name || `Episodio ${hero.next.episodeNumber}`}</p>
+            <p className="mt-1 line-clamp-2">
+              {hero.next.name || `Episodio ${hero.next.episodeNumber}`}
+              {runtime && <span className="text-muted">, {runtime}</span>}
+            </p>
           </div>
-          <SeasonStrip seasons={hero.seasons} markNext className="mt-2" />
-          <p className="mt-1 text-sm text-muted">
-            {[runtime, left === 1 ? "è l’ultimo che ti manca" : `ne mancano ${left}`].filter(Boolean).join(", ")}
+          <ShowBar seasons={hero.seasons} className="mt-5 h-1.5" />
+          <p className="mt-2 flex items-baseline justify-between gap-3 text-sm text-muted">
+            <span>
+              <span className="text-base font-bold text-ink">
+                {left === 1 ? "Ultimo episodio" : formatTimeLeft(hero.minutesLeft)}
+              </span>{" "}
+              {toCome ? "per metterti in pari" : "per finirla"}
+            </span>
+            {left > 1 && <span className="shrink-0">{left} episodi</span>}
           </p>
           <Button variant="accent" size="lg" className="mt-4 w-full" onClick={() => checkIn(hero)}>
             <CheckIcon className="size-5" strokeWidth={2.25} />
@@ -193,67 +221,60 @@ export function WatchNextHome({
                     <span className="min-w-0">
                       <span className="snug block truncate font-bold">{item.name}</span>
                       <span className="block truncate text-sm text-muted">
-                        {code(item.next)}
-                        {item.next.name && `, ${item.next.name}`}
+                        {todo(item) ? [code(item.next), item.next.name].filter(Boolean).join(", ") : "In pari"}
                       </span>
                     </span>
                   </Link>
-                  <CheckRing
-                    onToggle={() => checkIn(item)}
-                    label={`Segna ${item.name} ${code(item.next)} come visto`}
-                  />
+                  {todo(item) ? (
+                    <CheckRing
+                      onToggle={() => checkIn(item)}
+                      label={`Segna ${item.name} ${code(item.next)} come visto`}
+                    />
+                  ) : (
+                    <span className="grid size-11 shrink-0 place-items-center text-muted">
+                      <CheckIcon className="size-5" strokeWidth={2.25} />
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
           )}
 
-          {(paused.length > 0 || unstarted.length > 0) && (
-            <section className="mt-8">
-              <h2 className="text-lg font-bold">Riprendi</h2>
-              <Group title="Lasciate a metà" items={paused} href="/shows?status=watching" />
-              <Group title="Mai iniziate" items={unstarted} href="/shows?status=to_start" />
-            </section>
-          )}
-          <More />
+          {others}
         </div>
       </Page>
     </ArtPage>
   );
 }
 
-function Group({ title, items, href }: { title: string; items: QueueItem[]; href: string }) {
+/** A group of shows as one button: its covers fill it, and fade out under the words. */
+function Group({ title, state, items, href }: { title: string; state: string; items: QueueItem[]; href: string }) {
+  const covers = items.filter((i) => i.posterPath).slice(0, 6);
   if (items.length === 0) return null;
   return (
-    <Link href={href} className="flex min-h-[4.5rem] items-center gap-3 rounded-md">
-      <span className="flex-1">
-        <span className="block font-bold">{title}</span>
-        <span className="block text-sm text-muted">{items.length} serie</span>
-      </span>
-      <span aria-hidden="true" className="flex [&>*+*]:-ml-3.5">
-        {items.slice(0, 3).map((i) => (
-          <Thumb key={i.showId} path={i.posterPath} />
+    <Link
+      href={href}
+      className={cn(buttonClass("soft", "lg"), "relative h-28 justify-start! overflow-hidden text-left")}
+    >
+      <span aria-hidden="true" className="covers absolute inset-y-0 left-16 right-0 flex">
+        {covers.map((i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={i.showId}
+            src={`https://image.tmdb.org/t/p/w342${i.posterPath}`}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="h-full min-w-0 flex-1 object-cover"
+          />
         ))}
       </span>
-      <ChevronRightIcon className="size-5 shrink-0 text-muted" />
+      <span className="relative w-22">
+        <span className="snug block text-lg font-bold">{title}</span>
+        <span className="mt-1 block whitespace-nowrap text-sm">
+          {items.length} {state}
+        </span>
+      </span>
     </Link>
-  );
-}
-
-/** Phones open the two quiet panels from here; the desktop rail already lists them. */
-function More() {
-  return (
-    <section className="mt-8 lg:hidden">
-      <h2 className="text-lg font-bold">Visto</h2>
-      {[
-        { href: "/stats", label: "Statistiche", icon: ChartIcon },
-        { href: "/settings", label: "Impostazioni", icon: SlidersIcon },
-      ].map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href} scroll={false} aria-haspopup="dialog" className="flex min-h-14 items-center gap-3 rounded-md">
-          <Icon className="size-6" />
-          <span className="flex-1 font-bold">{label}</span>
-          <ChevronRightIcon className="size-5 shrink-0 text-muted" />
-        </Link>
-      ))}
-    </section>
   );
 }

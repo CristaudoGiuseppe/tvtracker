@@ -14,6 +14,7 @@ function toShow(group: LibraryGroup, { show, lib, progress, genres, providers, l
     group,
     favorite: lib.isFavorite === 1,
     seasons: progress.seasons,
+    minutesLeft: progress.minutesLeft,
     next: next && { tmdbId: next.tmdbId, seasonNumber: next.seasonNumber, episodeNumber: next.episodeNumber },
     genres,
     providers: providers.map((p) => p.id),

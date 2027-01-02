@@ -64,3 +64,25 @@ Decisioni utente (via Q&A): pool = prossimo episodio di una serie casuale della 
 - [x] Menu stato: posizionamento viewport-aware — si apre verso l'alto se manca spazio sotto (evita nav/bordo schermo), si ancora a sinistra se sborderebbe a sinistra; z-50 sopra la nav
 - [x] Nuovo stato memorizzato `paused` ("In pausa", grigio pietra): serie iniziate ma in attesa — esclusa da "Guarda ora" (che legge solo `watching`). Toccati: status-menu, library.ts, watch-next.ts, schema (commento), shows/page, show/[id], ui.tsx, globals.css. Nessuna migrazione (colonna text)
 - [x] Build ok, deploy Fly
+
+## Round 3: after the first days on the phone (2027-01-02)
+
+- [x] No pink mark on the next episode, anywhere
+- [x] Season strip: unaired episodes are a faint box, no longer an open line
+- [x] Uscite is now Prossimamente
+- [x] Filters move like the menu (`TabLens` in `Chips`); order and filters behind one button
+- [x] "Altre in corso" and "Mai iniziate" are buttons with their posters inside, no arrow
+- [x] Artwork runs under the menu: no band at the end of the page
+- [x] Statistiche and Impostazioni in a profile menu, top right; Sorprendimi below the rows
+- [x] Guarda proposes at most three shows, no refill (`getHomeQueue`)
+- [x] Time left on Guarda, in the lists and on the show page
+- [x] Cerca is neutral
+- [x] Second look: covers fill the two buttons ("Riprendi una serie", "Inizia una serie"); one thin
+      bar per season, all the same width, instead of season boxes (`ShowBar`); time left in bold, episode runtime next to its title
+- [x] User confirms the preview
+- [x] `/verify`, commit, deploy
+
+**Review.** 227 tests, typecheck and build pass. Driven in Chrome and WebKit on copies of the
+database; the real one is unchanged. Found while testing: the tap that closed the profile menu
+also pressed "Segna come visto" underneath, so the popover is now a full-screen layer.
+To check on the iPhone: blur, smoothness, the top of the artwork pages.

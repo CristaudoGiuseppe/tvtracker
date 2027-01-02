@@ -56,6 +56,13 @@ export function formatDayHeaderIt(dateStr: string, now: Date = new Date()): stri
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Rounded more the longer it gets: "47 min", "2 h 20 min", "9 h", "3 giorni". Days are of 24 hours. */
+export function formatTimeLeft(minutes: number): string {
+  if (minutes < 180) return formatRuntime(minutes);
+  if (minutes < 2880) return `${Math.round(minutes / 60)} h`;
+  return `${Math.round(minutes / 1440)} giorni`;
+}
+
 /** "45 min" / "1 h 5 min"; empty string when unknown. */
 export function formatRuntime(minutes: number | null | undefined): string {
   if (!minutes || minutes <= 0) return "";

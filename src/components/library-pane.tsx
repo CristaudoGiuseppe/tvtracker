@@ -7,13 +7,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { celebrate } from "./confetti";
-import { CheckIcon, ChevronDownIcon, HeartIcon } from "./icons";
+import { CheckIcon, HeartIcon, SlidersIcon } from "./icons";
 import { Chips, chipClass, useLiveRows } from "./library-shared";
-import { SeasonStrip } from "./season-strip";
+import { ShowBar } from "./show-bar";
 import { Sheet, SheetOption } from "./sheet";
 import { dismissUndo, toast } from "./toast";
 import { Button, CheckRing, EmptyState, OVER_ART, PageTitle, Poster, STATUS_LABELS, Thumb, buttonClass, cn } from "./ui";
 import { hold, send } from "@/lib/client";
+import { formatTimeLeft } from "@/lib/format";
 import { countCells, type SeasonCells } from "@/lib/season-progress";
 import type { LibraryGroup } from "@/lib/watch-next";
 
@@ -26,6 +27,7 @@ export type LibraryShow = {
   group: LibraryGroup;
   favorite: boolean;
   seasons: SeasonCells[];
+  minutesLeft: number;
   next: NextEpisode | null;
   genres: string[];
   providers: number[];
@@ -39,7 +41,7 @@ const PAGE_SIZE = 60;
 const SHEET_PAD = "max(env(safe-area-inset-bottom, 0px), 1.5rem)";
 const TMDB_LOGO = "https://image.tmdb.org/t/p/w92";
 const STATUSES = Object.keys(STATUS_LABELS) as LibraryGroup[];
-/** Fully seen shows: every strip would be solid, so they are a poster wall. */
+/** Fully seen shows: every bar would be full, so they are a poster wall. */
 const WALL: LibraryGroup[] = ["up_to_date", "finished"];
 /** The three faces of the stored status "watching": a check-in alone moves a show between them. */
 const COMPUTED: LibraryGroup[] = ["watching", "to_start", "up_to_date"];
@@ -109,7 +111,7 @@ export function LibraryPane({
   // A platform or genre that has left the library no longer filters
   const platform = platforms.find((p) => p.id === chosen.platform) ?? null;
   const view: View = { ...chosen, platform: platform?.id ?? null, genre: genres.find((g) => g === chosen.genre) ?? null };
-  const [sheet, setSheet] = useState<"sort" | "filters" | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [places, setPlaces] = useState(() => new Map(rows.map((r) => [r.id, placeOf(r)])));
 
@@ -138,7 +140,8 @@ export function LibraryPane({
   const list = matching.filter((p) => p.place.group === status).sort(COMPARE[view.sort]);
   const visible = list.slice(0, limit);
   const more = Math.min(PAGE_SIZE, list.length - visible.length);
-  const activeFilters = [view.platform !== null, view.genre !== null, view.favOnly].filter(Boolean).length;
+  /** What the closed filter button says: the order, then every active filter. */
+  const shownBy = [SORT_LABELS[view.sort], view.favOnly && "Preferite", platform?.name, view.genre].filter(Boolean).join(", ");
 
   /** A new list: rows take their up-to-date place and paging starts over. */
   function settle() {
@@ -236,26 +239,16 @@ export function LibraryPane({
         className={cn("-mx-6 px-6", onList && "mt-3 lg:-mx-10 lg:px-10")}
       />
 
-      <div className="my-1 flex justify-between text-sm text-muted">
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => setSheet("sort")}
-          className="flex min-h-11 items-center gap-1 rounded-md hover:text-ink"
-        >
-          <span className="sr-only">Ordina: </span>
-          {SORT_LABELS[view.sort]}
-          <ChevronDownIcon className="size-4" />
-        </button>
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => setSheet("filters")}
-          className={cn("min-h-11 min-w-11 rounded-md text-right hover:text-ink", activeFilters > 0 && "font-bold text-ink")}
-        >
-          {activeFilters > 0 ? `Filtri, ${activeFilters}` : "Filtri"}
-        </button>
-      </div>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Ordine e filtri: ${shownBy}`}
+        onClick={() => setFiltersOpen(true)}
+        className="my-1 flex min-h-11 max-w-full items-center gap-2 rounded-md text-sm text-muted hover:text-ink"
+      >
+        <SlidersIcon className="size-5 shrink-0" />
+        <span className="truncate">{shownBy}</span>
+      </button>
 
       {list.length === 0 ? (
         <EmptyState
@@ -269,8 +262,9 @@ export function LibraryPane({
         />
       ) : WALL.includes(status) ? (
         <ul
+          key={status}
           className={cn(
-            "grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2",
+            "grid animate-fade grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2",
             onList && "lg:grid-cols-[repeat(auto-fill,minmax(120px,1fr))] lg:gap-3",
           )}
         >
@@ -292,7 +286,7 @@ export function LibraryPane({
           ))}
         </ul>
       ) : (
-        <ul className={cn("-mx-3 grid", onList && "lg:grid-cols-2 lg:gap-x-8 2xl:grid-cols-3")}>
+        <ul key={status} className={cn("-mx-3 grid animate-fade", onList && "lg:grid-cols-2 lg:gap-x-8 2xl:grid-cols-3")}>
           {visible.map(({ show }) => (
             <Row key={show.id} show={show} platforms={platforms} open={show.id === openId} onChange={put} />
           ))}
@@ -305,22 +299,23 @@ export function LibraryPane({
         </Button>
       )}
 
-      <Sheet open={sheet === "sort"} onClose={() => setSheet(null)} title="Ordina">
-        {(Object.keys(SORT_LABELS) as Sort[]).map((sort) => (
-          <SheetOption
-            key={sort}
-            selected={sort === view.sort}
-            onSelect={() => {
-              update({ sort });
-              setSheet(null);
-            }}
-          >
-            {SORT_LABELS[sort]}
-          </SheetOption>
-        ))}
-      </Sheet>
-
-      <Sheet open={sheet === "filters"} onClose={() => setSheet(null)} title="Filtri">
+      <Sheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Ordine e filtri">
+        <fieldset className="mb-4">
+          <legend className="mb-2 font-bold">Ordina per</legend>
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(SORT_LABELS) as Sort[]).map((sort) => (
+              <button
+                key={sort}
+                type="button"
+                aria-pressed={sort === view.sort}
+                onClick={() => update({ sort })}
+                className={chipClass(sort === view.sort)}
+              >
+                {SORT_LABELS[sort]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <SheetOption selected={view.favOnly} onSelect={() => update({ favOnly: !view.favOnly })}>
           <HeartIcon className="size-5" fill={view.favOnly ? "currentColor" : "none"} />
           Solo preferite
@@ -372,9 +367,9 @@ export function LibraryPane({
           style={{ bottom: `calc(-1 * ${SHEET_PAD})`, marginBottom: `calc(-1 * ${SHEET_PAD})`, paddingBottom: SHEET_PAD }}
         >
           <Button variant="secondary" onClick={() => update(NO_FILTERS)}>
-            Azzera
+            Azzera i filtri
           </Button>
-          <Button onClick={() => setSheet(null)}>Mostra {list.length} serie</Button>
+          <Button onClick={() => setFiltersOpen(false)}>Mostra {list.length} serie</Button>
         </div>
       </Sheet>
     </section>
@@ -404,9 +399,9 @@ const code = (e: NextEpisode) => `S${e.seasonNumber} E${e.episodeNumber}`;
 function summary(show: LibraryShow): string {
   const left = count(show, "m");
   if (count(show, "s") === 0) {
-    return left === 0 ? "Nessun episodio uscito" : `${left} ${left === 1 ? "episodio" : "episodi"}`;
+    return left === 0 ? "Nessun episodio uscito" : left === 1 ? "1 episodio" : `${left} episodi`;
   }
-  return show.next ? `${left} da vedere, ${code(show.next)}` : "In pari";
+  return show.next ? code(show.next) : "In pari";
 }
 
 function Row({
@@ -431,11 +426,11 @@ function Row({
     dismissUndo();
     try {
       const { next, progress } = await hold(
-        send<{ next: NextEpisode | null; progress: { seasons: SeasonCells[] } }>("/api/checkin", "POST", {
+        send<{ next: NextEpisode | null; progress: { seasons: SeasonCells[]; minutesLeft: number } }>("/api/checkin", "POST", {
           episodeId: episode.tmdbId,
         }),
       );
-      onChange({ ...show, next, seasons: progress.seasons });
+      onChange({ ...show, next, ...progress });
       if (!next) celebrate();
       toast(next ? `${show.name}, ${code(episode)} visto.` : `${show.name}: ora sei in pari.`, {
         action: { label: "Annulla", onClick: () => undo(episode) },
@@ -477,7 +472,6 @@ function Row({
             <span className="snug truncate font-bold leading-5">{show.name}</span>
             {show.favorite && <Favorite />}
           </span>
-          <SeasonStrip seasons={show.seasons} />
           <span className="flex items-center gap-2">
             <span className="shrink-0 text-sm text-muted">{summary(show)}</span>
             {/* Logos that do not fit wrap out of sight: the episode code always wins */}
@@ -486,6 +480,17 @@ function Row({
                 <ProviderLogo key={p.id} path={p.logoPath} alt={p.name} className="size-[18px] rounded-sm" />
               ))}
             </span>
+          </span>
+          <span className="flex items-center gap-3 text-sm leading-[18px] text-muted">
+            {count(show, "s") > 0 && <ShowBar seasons={show.seasons} className="h-1 min-w-0 flex-1" />}
+            {show.minutesLeft > 0 && (
+              // One width for the longest time, so the bars end at the same point
+              <span className={cn("shrink-0", count(show, "s") > 0 && "min-w-32 text-right")}>
+                {count(show, "s") > 0 && "ancora "}
+                <span className="font-bold text-ink">{formatTimeLeft(show.minutesLeft)}</span>
+                {count(show, "s") === 0 && " in tutto"}
+              </span>
+            )}
           </span>
         </span>
       </Link>

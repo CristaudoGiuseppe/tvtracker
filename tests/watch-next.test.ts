@@ -1,15 +1,16 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { getDb, resetDbForTests } from '../src/db';
 import { shows, episodes, libraryShows, watches } from '../src/db/schema';
 import type { LibStatus } from '../src/lib/library';
 import {
   getShowProgress,
   getWatchNextList,
+  getHomeQueue,
   getUpcoming,
   getLibraryGrouped,
   isWatchingAnything,
   libraryGroupFor,
-  splitWatchNext,
 } from '../src/lib/watch-next';
 
 // --- date helpers: relative to real "today" so fixtures never go stale ---
@@ -56,6 +57,19 @@ describe('watch-next', () => {
       expect(progress.watchedCount).toBe(1);
       expect(progress.nextEpisode?.tmdbId).toBe(102);
       expect(progress.upToDate).toBe(false);
+    });
+
+    it('counts the minutes still to watch, falling back to the show and then to 40', () => {
+      insertShow(1);
+      insertEpisode(101, 1, 1, 1, YESTERDAY);
+      insertEpisode(102, 1, 1, 2, YESTERDAY);
+      insertEpisode(103, 1, 1, 3, YESTERDAY);
+      insertEpisode(104, 1, 1, 4, TOMORROW); // not out yet
+      insertWatch(101, 1, '2024-01-01 00:00:00');
+      getDb().update(episodes).set({ runtime: 25 }).where(eq(episodes.tmdbId, 102)).run();
+      expect(getShowProgress(1).minutesLeft).toBe(25 + 40);
+      getDb().update(shows).set({ episodeRunTime: 50 }).run();
+      expect(getShowProgress(1).minutesLeft).toBe(25 + 50);
     });
 
     it('rewatches do not inflate watchedCount', () => {
@@ -149,7 +163,7 @@ describe('watch-next', () => {
 
       const list = getWatchNextList();
       const item = list.find(r => r.show.tmdbId === 16)!;
-      expect(item.progress).toEqual({ airedCount: 2, watchedCount: 1, seasons: [{ seasonNumber: 1, cells: 'smu' }] });
+      expect(item.progress).toEqual({ airedCount: 2, watchedCount: 1, minutesLeft: 40, seasons: [{ seasonNumber: 1, cells: 'smu' }] });
     });
 
     it('exposes zero-watched progress for a never-started show', () => {
@@ -159,7 +173,7 @@ describe('watch-next', () => {
 
       const list = getWatchNextList();
       const item = list.find(r => r.show.tmdbId === 17)!;
-      expect(item.progress).toEqual({ airedCount: 1, watchedCount: 0, seasons: [{ seasonNumber: 1, cells: 'm' }] });
+      expect(item.progress).toEqual({ airedCount: 1, watchedCount: 0, minutesLeft: 40, seasons: [{ seasonNumber: 1, cells: 'm' }] });
     });
   });
 
@@ -180,43 +194,61 @@ describe('watch-next', () => {
     });
   });
 
-  describe('splitWatchNext', () => {
-    /** Seed one watching show with one unwatched aired episode; optionally a watch to set recency. */
-    function seedShow(id: number, watchedAt: string | null): void {
-      insertShow(id, `Show ${id}`);
+  describe('getHomeQueue', () => {
+    /** A show last watched `watchedDaysAgo` (null = never), whose next episode aired `airedDaysAgo`. */
+    function seed(id: number, watchedDaysAgo: number | null, airedDaysAgo = 400, caughtUp = false): void {
+      insertShow(id);
       insertLib(id, 'watching');
-      insertEpisode(id * 100, id, 1, 1, YESTERDAY);
-      insertEpisode(id * 100 + 1, id, 1, 2, YESTERDAY);
-      if (watchedAt !== null) insertWatch(id * 100, id, watchedAt);
+      insertEpisode(id * 10, id, 1, 1, offsetDate(-500));
+      if (!caughtUp) insertEpisode(id * 10 + 1, id, 1, 2, offsetDate(-airedDaysAgo));
+      if (watchedDaysAgo !== null) insertWatch(id * 10, id, `${offsetDate(-watchedDaysAgo)} 20:00:00`);
     }
+    const ids = () => {
+      const { now, other, unstarted } = getHomeQueue();
+      return [now, other, unstarted].map(list => list.map(i => i.show.tmdbId));
+    };
 
-    it('keeps at most `limit` recently-watched shows in watchNow; overflow and never-started go to watchLater in order', () => {
-      // 3 watched shows (descending recency: 30 > 31 > 32) + 1 never started
-      seedShow(30, '2024-06-03 00:00:00');
-      seedShow(31, '2024-06-02 00:00:00');
-      seedShow(32, '2024-06-01 00:00:00');
-      seedShow(33, null);
-
-      const { watchNow, watchLater } = splitWatchNext(getWatchNextList(), 2);
-      expect(watchNow.map(i => i.show.tmdbId)).toEqual([30, 31]);
-      expect(watchLater.map(i => i.show.tmdbId)).toEqual([32, 33]);
+    it('proposes at most three shows and loses none of the others', () => {
+      [1, 2, 3, 4, 5].forEach(d => seed(d, d));
+      seed(9, null);
+      expect(ids()).toEqual([[1, 2, 3], [4, 5], [9]]);
     });
 
-    it('never promotes never-started shows into watchNow, even under the limit', () => {
-      seedShow(34, '2024-06-01 00:00:00');
-      seedShow(35, null);
-      seedShow(36, null);
-
-      const { watchNow, watchLater } = splitWatchNext(getWatchNextList(), 5);
-      expect(watchNow.map(i => i.show.tmdbId)).toEqual([34]);
-      expect(watchLater.map(i => i.show.tmdbId)).toEqual([35, 36]);
+    it('keeps day 14 and drops day 15, without filling the gap', () => {
+      seed(1, 0);
+      seed(2, 14);
+      seed(3, 15);
+      expect(ids()).toEqual([[1, 2], [3], []]);
     });
 
-    it('returns everything in watchLater when nothing was ever watched', () => {
-      seedShow(37, null);
-      const { watchNow, watchLater } = splitWatchNext(getWatchNextList());
-      expect(watchNow).toEqual([]);
-      expect(watchLater.map(i => i.show.tmdbId)).toEqual([37]);
+    it('counts from the latest check-in, so a month away changes nothing', () => {
+      seed(1, 30);
+      seed(2, 40);
+      expect(ids()).toEqual([[1, 2], [], []]);
+    });
+
+    it('counts viewing of a show that is now caught up', () => {
+      seed(1, 0, 0, true);
+      seed(2, 20);
+      expect(ids()).toEqual([[], [2], []]);
+    });
+
+    it('puts a new episode first, and a returning show after the active ones', () => {
+      seed(1, 1);
+      seed(2, 5, 2); // aired after the last watch
+      seed(3, 200, 3); // back after a long break
+      expect(ids()).toEqual([[2, 1, 3], [], []]);
+    });
+
+    it('does not take an old backlog for a new episode', () => {
+      seed(1, 0);
+      seed(2, 200, 100);
+      expect(ids()).toEqual([[1], [2], []]);
+    });
+
+    it('never proposes a show that was never started', () => {
+      seed(1, null, 1);
+      expect(ids()).toEqual([[], [], [1]]);
     });
   });
 

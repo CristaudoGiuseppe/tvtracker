@@ -18,11 +18,14 @@ export function ArtPage({
   if (!art) return <div className="relative pt-20">{children}</div>;
 
   return (
-    <div data-art className="relative isolate min-h-svh">
+    // The artwork continues under the floating menu, down to the bottom edge
+    <div data-art className="relative isolate min-h-svh max-lg:-mb-[var(--nav-clear)] max-lg:pb-[var(--nav-clear)]">
       <div aria-hidden="true" className="absolute inset-0 -z-10">
         {/* Sticky and one screen tall: the blur never has to cover a long page.
-            A 92px source is already soft, so a small radius is enough. */}
-        <div className="sticky top-0 h-svh overflow-hidden bg-veil">
+            A 92px source is already soft, so a small radius is enough. The veil is
+            the page's own background: iOS paints its status bar with the colour of
+            whatever sticks to the top. */}
+        <div className="sticky top-0 h-svh overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             key={art}

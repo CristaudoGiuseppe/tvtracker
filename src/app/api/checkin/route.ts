@@ -33,7 +33,12 @@ export async function POST(request: Request): Promise<Response> {
         }
       : null;
     const progressOut = progress
-      ? { airedCount: progress.airedCount, watchedCount: progress.watchedCount, seasons: progress.seasons }
+      ? {
+          airedCount: progress.airedCount,
+          watchedCount: progress.watchedCount,
+          seasons: progress.seasons,
+          minutesLeft: progress.minutesLeft,
+        }
       : null;
     return Response.json({ ok: true, next, progress: progressOut }, { status: 201 });
   } catch (err) {

@@ -2,6 +2,7 @@
 
 // What the Serie and Film libraries have in common.
 import { useEffect, useRef, useState } from "react";
+import { TabLens, tabFill } from "./tab-lens";
 import { cn } from "./ui";
 
 /**
@@ -25,7 +26,9 @@ export const chipClass = (on: boolean) =>
     on ? "border-ink bg-ink font-bold text-canvas" : "border-edge hover:bg-ink/10",
   );
 
-/** One choice at a time, each with its count; scrolls sideways inside its own strip. */
+const CHIP = "flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4";
+
+/** One choice at a time, each with its count. Moves like the menu; scrolls sideways when it does not fit. */
 export function Chips<K extends string>({
   label,
   items,
@@ -40,30 +43,48 @@ export function Chips<K extends string>({
   className?: string;
 }) {
   const strip = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const chip = strip.current?.querySelector<HTMLElement>("[aria-pressed=true]");
-    if (chip) strip.current!.scrollTo({ left: chip.offsetLeft - (strip.current!.clientWidth - chip.offsetWidth) / 2 });
+    if (!chip) return;
+    const middle = chip.getBoundingClientRect().left + chip.offsetWidth / 2 - strip.current!.getBoundingClientRect().left;
+    strip.current!.scrollBy({ left: middle - strip.current!.clientWidth / 2 });
   }, [value]);
 
   return (
-    <div
-      ref={strip}
-      role="group"
-      aria-label={label}
-      className={cn("relative flex gap-2 overflow-x-auto scroll-smooth py-1 [scrollbar-width:none]", className)}
-    >
-      {items.map((i) => (
-        <button
-          key={i.key}
-          type="button"
-          aria-pressed={i.key === value}
-          onClick={() => onSelect(i.key)}
-          className={chipClass(i.key === value)}
-        >
-          {i.label}
-          <span className={i.key === value ? "text-canvas/75" : "text-muted"}>{i.count}</span>
-        </button>
-      ))}
+    // Padded above and below, or the strip would clip the lens when it swells
+    <div ref={strip} className={cn("-my-2 overflow-x-auto scroll-smooth py-3 [scrollbar-width:none]", className)}>
+      <div className="w-fit rounded-full bg-surface p-1">
+        <div className="relative">
+          <div ref={row} role="group" aria-label={label} className="flex">
+            {items.map((i) => (
+              <button
+                key={i.key}
+                type="button"
+                aria-pressed={i.key === value}
+                onClick={() => onSelect(i.key)}
+                className={cn(
+                  CHIP,
+                  "focus-visible:-outline-offset-2",
+                  tabFill(i.key === value),
+                  i.key !== value && "text-muted hover:text-ink",
+                )}
+              >
+                {i.label}
+                <span className="text-muted">{i.count}</span>
+              </button>
+            ))}
+          </div>
+          <TabLens row={row} index={items.findIndex((i) => i.key === value)}>
+            {items.map((i) => (
+              <span key={i.key} className={CHIP}>
+                {i.label}
+                <span className="text-muted">{i.count}</span>
+              </span>
+            ))}
+          </TabLens>
+        </div>
+      </div>
     </div>
   );
 }

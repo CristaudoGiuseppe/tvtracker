@@ -53,7 +53,7 @@ export function MoviesLibrary({ movies }: { movies: LibraryMovie[] }) {
             : "Non hai ancora segnato film come visti."}
         </p>
       ) : (
-        <ul className="mt-4 grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(136px,1fr))] sm:gap-x-4">
+        <ul key={tab} className="mt-4 grid animate-fade grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(136px,1fr))] sm:gap-x-4">
           {lists[tab].map((m) => (
             <MovieCard key={m.id} movie={m} onChange={put} />
           ))}

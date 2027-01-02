@@ -1,4 +1,5 @@
 import { getDb } from '../db';
+import { DEFAULT_EPISODE_RUNTIME } from './watch-next';
 import { shows, episodes, movies, libraryShows, watches } from '../db/schema';
 
 export type ShowRow = typeof shows.$inferSelect;
@@ -15,7 +16,6 @@ export interface Stats {
   streakDays: number;
 }
 
-const DEFAULT_EPISODE_RUNTIME = 40;
 const MONTHS_WINDOW = 24;
 const TOP_SHOWS_LIMIT = 40;
 const TOP_GENRES_LIMIT = 8;

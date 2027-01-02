@@ -179,7 +179,7 @@ export function ShowDetail({
     if (next) {
       return {
         parts: timeParts(minutesLeft(regular, today, fallbackRuntime)),
-        line: `per arrivare alla fine, ${missing.length === 1 ? "1 episodio" : `${count(missing.length)} episodi`}`,
+        line: `${regular.length > seenCount + missing.length ? "per metterti in pari" : "per finirla"}, ${missing.length === 1 ? "1 episodio" : `${count(missing.length)} episodi`}`,
       };
     }
     if (seenCount === 0) {
@@ -241,7 +241,6 @@ export function ShowDetail({
             seasons={view.seasons}
             selected={selected}
             onSelect={setSelected}
-            next={library && next}
             missingCount={missing.length}
             today={today}
             actions={library && { toggle, rewatch: checkIn, markAll }}
